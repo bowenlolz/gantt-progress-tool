@@ -305,7 +305,7 @@ table.cm td.sub{width:44px;min-width:44px;font-weight:700}
         <li>「前置」填前一工項的項次，例如 <code>9</code>；多個用逗號 <code>19,23</code>。可加關係與延遲天數：<code>19FS+14</code>（完成後 14 天才開始）、<code>9SS+5</code>、<code>12FF</code>。</li>
         <li>有前置的工項，開始日由前置決定；直接改它的開始日，會自動換算成延遲天數。</li>
         <li>要徑是總浮時為 0 的工項，以紅色顯示。「浮時」欄是可延誤而不影響完工日的天數。</li>
-        <li>權重只填在最下層工項，上層自動加總；工具列「權重」選「依金額換算」後，改填「金額」欄，權重會依金額自動算出。按「權重計算」可開啟專用視窗，填契約總價、稅金和各工項金額，權重＝工項金額÷（總價−稅金）。預定進度是把各工項權重在工期內平均攤提後累計。</li>
+        <li>權重只填在最下層工項，上層自動加總；工具列「權重」選「依金額換算」後，改填「金額」欄，權重會依金額自動算出。按「權重計算」可開啟專用視窗，填契約總價、稅金、利潤及其他費用和各工項金額，權重＝工項金額÷（總價−稅金−利潤及其他費用）。預定進度是把各工項權重在工期內平均攤提後累計。</li>
         <li>不想顯示的工項可用工具列「顯示工項」取消勾選；隱藏後仍照常計算，匯出圖片與 PDF 也不會出現。</li>
         <li>甘特圖上可以直接拖曳長條：拖中間是整條平移（工期不變），拖右邊緣是改完成日。「時間軸」可切換月、旬、週、日。</li>
         <li>上方「專案」選單可以保存多個工程並切換；「開啟檔案」會存成新的專案，不會蓋掉現有的。</li>
@@ -338,12 +338,13 @@ table.cm td.sub{width:44px;min-width:44px;font-weight:700}
     <label class="field" for="wtTotal">契約總價（含稅）<input id="wtTotal" type="text" inputmode="numeric" autocomplete="off"></label>
     <label class="field" for="wtTax">稅金<input id="wtTax" type="text" inputmode="numeric" autocomplete="off"></label>
     <button id="wtTax5" title="稅金 = 總價 ÷ 1.05 × 5%，四捨五入到元">稅金以 5% 計算</button>
-    <div class="wt-box"><b id="wtBase">—</b><span>計算基準（總價 − 稅金）</span></div>
+    <label class="field" for="wtOther">利潤及其他費用<input id="wtOther" type="text" inputmode="numeric" autocomplete="off"></label>
+    <div class="wt-box"><b id="wtBase">—</b><span>計算基準（總價 − 稅金 − 利潤及其他費用）</span></div>
     <div class="wt-box"><b id="wtSum">—</b><span>各工項金額合計</span></div>
     <div class="wt-box" id="wtDiffBox"><b id="wtDiff">—</b><span>差額（基準 − 合計）</span></div>
     <div class="wt-box" id="wtWBox"><b id="wtW">—</b><span>權重合計</span></div>
   </div>
-  <div class="ce-tip">權重 ＝ 工項金額 ÷（契約總價 − 稅金）。在下表填各工項的工程金額，權重會即時算出；各工項金額合計應等於「總價 − 稅金」，差額為 0 時權重合計才會是 100%。沒填總價時，改以各工項金額合計當基準。</div>
+  <div class="ce-tip">權重 ＝ 工項金額 ÷（契約總價 − 稅金 − 利潤及其他費用）。在下表填各工項的工程金額，權重會即時算出；各工項金額合計應等於計算基準，差額為 0 時權重合計才會是 100%。稅金、利潤及其他費用不列入工項，只用來從總價扣除。沒填總價時，改以各工項金額合計當基準。</div>
   <div id="wtBody"></div>
 </div>
 <div id="toast" role="status"></div>
@@ -425,7 +426,7 @@ function sanitize(o){
   st.actuals=(Array.isArray(o.actuals)?o.actuals:[]).filter(a=>a&&!isNaN(d2n(a.date))).map(a=>({date:a.date,pct:Math.min(100,Math.max(0,+a.pct||0))}));
   st.cal=o.cal&&typeof o.cal==="object"?{on:!!o.cal.on,sunday:o.cal.sunday!==false,start:isNaN(d2n(o.cal.start))?undefined:o.cal.start,off:(Array.isArray(o.cal.off)?o.cal.off:[]).filter(r=>r&&!isNaN(d2n(r.s))&&!isNaN(d2n(r.e))).map(r=>({s:r.s,e:r.e,note:String(r.note||"")})),marks:(Array.isArray(o.cal.marks)?o.cal.marks:[]).filter(r=>r&&!isNaN(d2n(r.d))&&r.note).map(r=>Object.assign({d:r.d,note:String(r.note)},typeof r.show==="boolean"?{show:r.show}:{}))}:null;
   st.weightBy=o.weightBy==="amount"?"amount":"manual";
-  st.price=o.price&&typeof o.price==="object"?{total:Math.max(0,+o.price.total||0),tax:Math.max(0,+o.price.tax||0)}:null;
+  st.price=o.price&&typeof o.price==="object"?{total:Math.max(0,+o.price.total||0),tax:Math.max(0,+o.price.tax||0),other:Math.max(0,+o.price.other||0)}:null;
   st.barMode=["crit","phase","single"].includes(o.barMode)?o.barMode:"crit";
   st.auto=["end","dur","start"].includes(o.auto)?o.auto:"end";
   st.nextId=mx+1;return st;
@@ -479,7 +480,7 @@ function compute(st){
     }
     // 權重依金額換算：各工項金額 ÷ 總金額
     let amtTotal=0;for(let i=0;i<n;i++)if(!C[i].summary)amtTotal+=T[i].amount||0;
-    const pr=st.price,priceBase=pr&&pr.total-pr.tax>0?pr.total-pr.tax:0,base=priceBase||amtTotal;
+    const pr=st.price,pb0=pr?pr.total-pr.tax-(pr.other||0):0,priceBase=pb0>0?pb0:0,base=priceBase||amtTotal;
     if(st.weightBy==="amount"&&amtTotal>0)for(let i=0;i<n;i++)if(!C[i].summary)T[i].weight=+(((T[i].amount||0)/base)*100).toFixed(6);
     const indeg=C.map(c=>c.links.length);
     C.forEach((c,i)=>c.links.forEach(l=>C[l.from].succ.push({to:i,type:l.type,lag:l.lag})));
@@ -701,7 +702,7 @@ function render(){
   rl.innerHTML=`<label class="chk" for="rw-root" style="padding-left:6px;font-weight:700"><input type="checkbox" id="rw-root" data-root="1"${S.show.root===false?"":" checked"}>0　${esc(S.name)}（整體）</label>`+S.tasks.map((t,i)=>`<label class="chk" for="rw-${t.id}" style="padding-left:${6+t.level*12}px${M.C[i].summary?";font-weight:700":""}"><input type="checkbox" id="rw-${t.id}" data-row="${t.id}"${t.hidden?"":" checked"}>${i+1}　${esc(t.name)}</label>`).join("");rl.scrollTop=rst;
   if(S.weightBy==="amount"&&!M.amtTotal)nt+=`<div class="note warnbar">權重設定為「依金額換算」，但還沒有填金額。請在「金額」欄填各工項的契約金額，權重會自動算出。</div>`;
   const amtBad=S.weightBy==="amount"&&M.amtTotal>0&&M.priceBase>0&&Math.abs(M.amtTotal-M.priceBase)>=0.5;
-  if(amtBad)nt+=`<div class="note warnbar">各工項金額合計 ${money(M.amtTotal)} 元，和「總價 − 稅金」${money(M.priceBase)} 元差 ${money(Math.abs(M.priceBase-M.amtTotal))} 元，所以權重合計是 ${num(M.W)}%。<button id="bWtOpen">開啟權重計算</button></div>`;
+  if(amtBad)nt+=`<div class="note warnbar">各工項金額合計 ${money(M.amtTotal)} 元，和計算基準（總價 − 稅金 − 利潤及其他費用）${money(M.priceBase)} 元差 ${money(Math.abs(M.priceBase-M.amtTotal))} 元，所以權重合計是 ${num(M.W)}%。<button id="bWtOpen">開啟權重計算</button></div>`;
   if(!wOk&&S.tasks.length&&S.weightBy!=="amount")nt+=`<div class="note warnbar">權重合計 ${num(M.W)}%，應為 100%。<button id="bNorm">按比例調整為 100%</button></div>`;
   $("notes").innerHTML=nt;
   $("legend").innerHTML=legendItems(P).map(g=>g[2]==="bar"?`<span><i class="lg-bar" style="background:${g[0]}${g[3]?";box-shadow:0 0 0 2px "+g[3]:""}"></i>${esc(g[1])}</span>`:g[2]==="done"?`<span><i class="lg-bar" style="background:linear-gradient(${g[0]} 0 0) center/100% 4px no-repeat,${P.grid}"></i>${esc(g[1])}</span>`:g[2]==="off"?`<span><i class="lg-bar" style="background:${g[0]};opacity:.3;height:12px"></i>${esc(g[1])}</span>`:`<span><i class="lg-line" style="border-color:${g[0]}${g[2]==="dash"?";border-top-style:dashed":""}"></i>${esc(g[1])}</span>`).join("");
@@ -1059,17 +1060,17 @@ $("bPdf").onclick=async()=>{const size=$("pdfSize").value;toast("PDF 產生中�
 /* ---------- 權重計算視窗：權重 = 工項金額 ÷（總價 − 稅金） ---------- */
 let we=null;
 const pm=v=>{const t=String(v).replace(/[,，\s$元]/g,"");if(t==="")return 0;const n=Number(t);return n>=0?n:NaN};
-function openWt(){we=true;const pr=S.price||{total:0,tax:0};$("wtTotal").value=pr.total?money(pr.total):"";$("wtTax").value=pr.tax?money(pr.tax):"";
+function openWt(){we=true;const pr=S.price||{total:0,tax:0,other:0};$("wtTotal").value=pr.total?money(pr.total):"";$("wtTax").value=pr.tax?money(pr.tax):"";$("wtOther").value=pr.other?money(pr.other):"";
   let h=`<table class="wt"><tr><th>項次</th><th style="text-align:left">工項</th><th>工程金額（元）</th><th>權重 %</th></tr>`;
   S.tasks.forEach((t,i)=>{const sum=M.C[i].summary,pad=8+t.level*14;
     h+=`<tr class="${sum?"sum":""}"><td class="n">${i+1}</td><td style="padding-left:${pad}px">${esc(t.name)}</td><td class="r">${sum?`<span id="wa-${t.id}"></span>`:`<input id="wi-${t.id}" data-wt="${t.id}" type="text" inputmode="numeric" autocomplete="off" value="${t.amount?money(t.amount):""}" aria-label="${esc(t.name)} 金額">`}</td><td class="w" id="ww-${t.id}"></td></tr>`});
   $("wtBody").innerHTML=h+"</table>";$("wtEd").classList.add("on");wtCalc();$("wtBody").scrollTop=0}
 function wtRead(){const amt=new Map();let bad=false;S.tasks.forEach((t,i)=>{if(M.C[i].summary)return;const v=pm($("wi-"+t.id).value);if(isNaN(v))bad=true;amt.set(t.id,isNaN(v)?0:v)});
-  const total=pm($("wtTotal").value),tax=pm($("wtTax").value);if(isNaN(total)||isNaN(tax))bad=true;return {amt,total:isNaN(total)?0:total,tax:isNaN(tax)?0:tax,bad}}
-function wtCalc(){const r=wtRead();let sum=0;for(const v of r.amt.values())sum+=v;const pb=r.total-r.tax>0?r.total-r.tax:0,base=pb||sum;let W=0;
+  const total=pm($("wtTotal").value),tax=pm($("wtTax").value),other=pm($("wtOther").value);if(isNaN(total)||isNaN(tax)||isNaN(other))bad=true;return {amt,total:isNaN(total)?0:total,tax:isNaN(tax)?0:tax,other:isNaN(other)?0:other,bad}}
+function wtCalc(){const r=wtRead();let sum=0;for(const v of r.amt.values())sum+=v;const pb=r.total-r.tax-r.other>0?r.total-r.tax-r.other:0,base=pb||sum;let W=0;
   S.tasks.forEach((t,i)=>{let a;if(M.C[i].summary){a=0;for(let k=i+1;k<subEnd(i);k++)if(!M.C[k].summary)a+=r.amt.get(S.tasks[k].id)||0;$("wa-"+t.id).textContent=a?money(a):""}else{a=r.amt.get(t.id)||0;W+=base?a/base*100:0}
     $("ww-"+t.id).textContent=base&&a?num(a/base*100):""});
-  $("wtBase").textContent=pb?money(pb):"未填總價";$("wtSum").textContent=money(sum);
+  $("wtBase").textContent=pb?money(pb):r.total?"扣除後不足":"未填總價";$("wtSum").textContent=money(sum);
   const d=pb?pb-sum:0;$("wtDiff").textContent=pb?(d>0?"+":"")+money(d):"—";$("wtDiffBox").className="wt-box"+(pb?(Math.abs(d)<0.5?" ok":" bad"):"");
   $("wtW").textContent=base?num(W)+"%":"—";$("wtWBox").className="wt-box"+(base?(Math.abs(W-100)<0.005?" ok":" bad"):"")}
 $("wtEd").addEventListener("input",e=>{if(e.target.tagName==="INPUT")wtCalc()});
@@ -1079,9 +1080,9 @@ $("wtTax5").onclick=()=>{const t=pm($("wtTotal").value);if(!(t>0)){toast("請先
 const closeWt=()=>{$("wtEd").classList.remove("on");we=null};
 $("wtCancel").onclick=closeWt;
 $("wtApply").onclick=()=>{const r=wtRead();if(r.bad){toast("有金額看不懂，請只填數字（可加千分位逗號）");return}
-  if(r.tax>r.total&&r.total>0){toast("稅金不能大於總價");return}
+  if(r.total>0&&r.tax+r.other>=r.total){toast("稅金加上利潤及其他費用不能大於或等於總價");return}
   let sum=0;for(const v of r.amt.values())sum+=v;if(!sum){toast("請至少填一個工項的金額");return}
-  closeWt();mutate(()=>{S.tasks.forEach(t=>{if(r.amt.has(t.id))t.amount=r.amt.get(t.id)});S.price={total:r.total,tax:r.tax};S.weightBy="amount";if(!S.cols)S.cols=defCols();S.cols.amount=true});
+  closeWt();mutate(()=>{S.tasks.forEach(t=>{if(r.amt.has(t.id))t.amount=r.amt.get(t.id)});S.price={total:r.total,tax:r.tax,other:r.other};S.weightBy="amount";if(!S.cols)S.cols=defCols();S.cols.amount=true});
   toast("已套用，權重依金額自動計算")};
 $("bWt").onclick=openWt;
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&we&&document.activeElement.tagName!=="INPUT")closeWt()});
@@ -1191,15 +1192,15 @@ async function buildXlsx(){await loadLib("lib/exceljs.min.js",()=>!!window.Excel
   /* 3. 工期管理表：與原表相同的版面，可再匯入回本工具 */
   if(M.cal.on)addCalSheet(wb,calModel(false));
   /* 權重計算 */
-  if(M.amtTotal>0){const w5=wb.addWorksheet("權重計算"),pr=S.price||{total:0,tax:0},hasP=M.priceBase>0;w5.columns=[{width:7},{width:42},{width:18},{width:12}];
-    [["契約總價（含稅）",hasP?pr.total:null],["稅金",hasP?pr.tax:null],["計算基準（總價 − 稅金）",hasP?{formula:"C1-C2",result:M.priceBase}:{formula:"C"+(5+S.tasks.length),result:M.amtTotal}]].forEach((x,i)=>{w5.mergeCells(i+1,1,i+1,2);Object.assign(w5.getCell(i+1,1),{value:x[0],font:ft({bold:true}),fill:fill(P.head),border:bd});Object.assign(w5.getCell(i+1,3),{value:x[1],numFmt:"#,##0",font:ft({bold:i===2}),border:bd})});
-    ["項次","工項","工程金額","權重%"].forEach((h,i)=>Object.assign(w5.getCell(4,i+1),{value:h,font:ft({bold:true}),alignment:ctr,fill:fill(P.head),border:bd}));
-    const leafRefs=[];S.tasks.forEach((t,i)=>{const R=5+i,c=M.C[i],sum=c.summary;if(!sum)leafRefs.push("C"+R);
-      [i+1,t.name,c.amt?Math.round(c.amt):null,c.amt?{formula:"C"+R+"/$C$3*100",result:+num(c.amt/(M.priceBase||M.amtTotal)*100)}:null].forEach((val,j)=>{const cell=w5.getCell(R,j+1);cell.value=val;cell.border=bd;cell.font=ft({bold:sum});if(sum)cell.fill=fill(P.head);
+  if(M.amtTotal>0){const w5=wb.addWorksheet("權重計算"),pr=S.price||{total:0,tax:0,other:0},hasP=M.priceBase>0,H0=4;w5.columns=[{width:7},{width:42},{width:18},{width:12}];
+    [["契約總價（含稅）",hasP?pr.total:null],["稅金",hasP?pr.tax:null],["利潤及其他費用",hasP?(pr.other||0):null],["計算基準（總價 − 稅金 − 利潤及其他費用）",hasP?{formula:"C1-C2-C3",result:M.priceBase}:{formula:"C"+(6+S.tasks.length),result:M.amtTotal}]].forEach((x,i)=>{w5.mergeCells(i+1,1,i+1,2);Object.assign(w5.getCell(i+1,1),{value:x[0],font:ft({bold:true}),fill:fill(P.head),border:bd});Object.assign(w5.getCell(i+1,3),{value:x[1],numFmt:"#,##0",font:ft({bold:i===3}),border:bd})});
+    ["項次","工項","工程金額","權重%"].forEach((h,i)=>Object.assign(w5.getCell(5,i+1),{value:h,font:ft({bold:true}),alignment:ctr,fill:fill(P.head),border:bd}));
+    const leafRefs=[];S.tasks.forEach((t,i)=>{const R=6+i,c=M.C[i],sum=c.summary;if(!sum)leafRefs.push("C"+R);
+      [i+1,t.name,c.amt?Math.round(c.amt):null,c.amt?{formula:"C"+R+"/$C$4*100",result:+num(c.amt/(M.priceBase||M.amtTotal)*100)}:null].forEach((val,j)=>{const cell=w5.getCell(R,j+1);cell.value=val;cell.border=bd;cell.font=ft({bold:sum});if(sum)cell.fill=fill(P.head);
         cell.alignment=j===1?{indent:t.level}:{horizontal:j?"right":"center"};if(j===2)cell.numFmt="#,##0";if(j===3)cell.numFmt="0.00"})});
-    const TR=5+S.tasks.length;w5.mergeCells(TR,1,TR,2);Object.assign(w5.getCell(TR,1),{value:"各工項金額合計（不含摘要列）",font:ft({bold:true}),fill:fill(P.head),border:bd});
+    const TR=6+S.tasks.length;w5.mergeCells(TR,1,TR,2);Object.assign(w5.getCell(TR,1),{value:"各工項金額合計（不含摘要列）",font:ft({bold:true}),fill:fill(P.head),border:bd});
     Object.assign(w5.getCell(TR,3),{value:{formula:leafRefs.join("+")||"0",result:Math.round(M.amtTotal)},numFmt:"#,##0",font:ft({bold:true}),border:bd});
-    Object.assign(w5.getCell(TR,4),{value:{formula:"C"+TR+"/$C$3*100",result:+num(M.amtTotal/(M.priceBase||M.amtTotal)*100)},numFmt:"0.00",font:ft({bold:true}),border:bd})}
+    Object.assign(w5.getCell(TR,4),{value:{formula:"C"+TR+"/$C$4*100",result:+num(M.amtTotal/(M.priceBase||M.amtTotal)*100)},numFmt:"0.00",font:ft({bold:true}),border:bd})}
   /* 4. 實際進度紀錄 */
   const w4=wb.addWorksheet("實際進度紀錄");w4.columns=[{width:13},{width:14},{width:14},{width:12}];
   ["日期","累計實際%","當日預定%","差異%"].forEach((h,i)=>Object.assign(w4.getCell(1,i+1),{value:h,font:ft({bold:true}),alignment:ctr,fill:fill(P.head),border:bd}));

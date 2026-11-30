@@ -659,7 +659,6 @@ function render(){
     `<div class="stat ${diff==null?"":diff<-0.005?"behind":"ahead"}"><b>${diff==null?"—":(diff>=0?"+":"")+num(diff)+"%"}</b><span>${diff==null?"差異":diff<-0.005?"落後":"超前"}</span></div>`+
     `<div class="stat crit"><b>${M.critN} 項</b><span>要徑工項</span></div>`;
   let nt="";
-  if(S.sample)nt+=`<div class="note">目前是虛構的範例資料。請改成實際工程的工項與數字，或按「空白專案」重新開始。</div>`;
   const hidN=S.tasks.filter(t=>t.hidden).length+(S.show.root===false?1:0);
   if(hidN)nt+=`<div class="note">已隱藏 ${hidN} 個工項（仍照常計算工期、權重與要徑，只是不顯示）。<button id="bShowAll">全部顯示</button></div>`;
   const rl=$("rowList"),rst=rl.scrollTop;

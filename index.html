@@ -98,6 +98,7 @@ label.chk{display:inline-flex;gap:4px;align-items:center;font-size:13px;padding:
 .row.is-crit .no{border-left-color:var(--crit)}
 .row.sel{background:var(--sel)}
 .row.sum{font-weight:700}
+.row.sum .x .ro{cursor:help}
 .row.root{background:var(--head);font-weight:700}
 .row input{width:100%;height:100%;border:0;background:transparent;color:inherit;font:inherit;padding:0 6px;min-width:0}
 .row input[type=number]{text-align:right;-moz-appearance:textfield}
@@ -419,7 +420,10 @@ const num=(v,dp=2)=>(Math.round(v*Math.pow(10,dp))/Math.pow(10,dp)).toFixed(dp);
 const CK=["dur","weight","amount","start","end","pred","pct","float"],CW=[52,58,96,92,92,64,48,44];
 const money=v=>Math.round(v||0).toLocaleString("en-US");
 // 日期可打 2026/4/30、2026-4-30、民國 115/4/30，或只打 4/30（沿用原本的年份）
-function parseDate(txt,ref){const p=String(txt).trim().split(/[\/\-.年月日\s]+/).filter(Boolean).map(Number);
+function parseDate(txt,ref){let raw=String(txt).trim();
+  // 只打數字也可以：20260430、1150430（民國）、0430 或 430（沿用原本年份）
+  if(/^\d+$/.test(raw)){const L=raw.length;if(L===8)raw=raw.slice(0,4)+"/"+raw.slice(4,6)+"/"+raw.slice(6);else if(L===7)raw=raw.slice(0,3)+"/"+raw.slice(3,5)+"/"+raw.slice(5);else if(L===4)raw=raw.slice(0,2)+"/"+raw.slice(2);else if(L===3)raw=raw.slice(0,1)+"/"+raw.slice(1)}
+  const p=raw.split(/[\/\-.年月日\s]+/).filter(Boolean).map(Number);
   if(p.some(x=>!Number.isInteger(x)))return null;let y,m,d;
   if(p.length===3)[y,m,d]=p;else if(p.length===2){y=new Date(ref*DAY).getUTCFullYear();[m,d]=p}else return null;
   if(y<1000)y+=1911;const t=new Date(Date.UTC(y,m-1,d));
@@ -776,8 +780,8 @@ function render(){
       h+=`<div class="x"><input id="f-${id}-dur" data-f="dur" type="number" min="0" step="1" value="${t.dur}" aria-label="工期"></div>`;
       h+=byAmt?`<div class="x r"><span class="ro" title="依金額自動換算">${num(c.wDisp)}</span></div>`:`<div class="x"><input id="f-${id}-weight" data-f="weight" type="number" min="0" step="0.01" value="${+num(t.weight,4)}" aria-label="權重"></div>`;
       h+=`<div class="x"><input id="f-${id}-amount" data-f="amount" type="text" inputmode="numeric" autocomplete="off" style="text-align:right${c.amtAuto?";color:var(--muted);font-style:italic":""}" title="${c.amtAuto?"由大項金額依工期比例分配；直接輸入可改成固定金額":""}" value="${t.amount?money(t.amount):""}" aria-label="金額"></div>`;
-      h+=`<div class="x"><input id="f-${id}-start" data-f="start" type="text" inputmode="numeric" autocomplete="off" value="${fmt(c.es)}" aria-label="開始日期"></div>`;
-      h+=`<div class="x"><input id="f-${id}-end" data-f="end" type="text" inputmode="numeric" autocomplete="off" value="${fmt(Math.max(c.es,c.ef-1))}" aria-label="完成日期"></div>`;
+      h+=`<div class="x"><input id="f-${id}-start" data-f="start" type="text" inputmode="decimal" autocomplete="off" value="${fmt(c.es)}" aria-label="開始日期"></div>`;
+      h+=`<div class="x"><input id="f-${id}-end" data-f="end" type="text" inputmode="decimal" autocomplete="off" value="${fmt(Math.max(c.es,c.ef-1))}" aria-label="完成日期"></div>`;
       h+=`<div class="x"><input id="f-${id}-pred" data-f="pred" type="text"${predErr&&predErr.id===id?` class="err" title="${esc(predErr.msg)}" value="${esc(predErr.text)}"`:` value="${esc(predText(t))}"`} aria-label="前置工項"></div>`;
       h+=`<div class="x"><input id="f-${id}-pct" data-f="pct" type="number" min="0" max="100" step="1" value="${t.pct}" aria-label="完成百分比"></div>`;
       h+=`<div class="x r fl${c.float<=0?" zero":""}"><span class="ro">${c.float}</span></div>`;
@@ -860,7 +864,7 @@ function applyEdit(id,f,val,autoOverride){const i=ix(id);if(i<0)return;const t=T
     else if(f==="weight"){const v=+val;if(!(v>=0)){toast("權重請填 0 以上的數字");return}t.weight=v}
     else if(f==="pct"){const v=+val;if(!(v>=0&&v<=100)){toast("完成% 請填 0 到 100");return}t.pct=v}
     else if(f==="dur"||f==="start"||f==="end"){
-      if(f!=="dur"){const iso=parseDate(val,f==="start"?c.es:c.ef-1);if(!iso){toast("看不懂這個日期，請用 2026/4/30 的寫法（也可以打民國 115/4/30 或只打 4/30）");return}val=iso}
+      if(f!=="dur"){const iso=parseDate(val,f==="start"?c.es:c.ef-1);if(!iso){toast("看不懂這個日期，請用 2026/4/30 的寫法（也可以打民國 115/4/30、只打 4/30，或純數字 20260430）");return}val=iso}
       const cal=M.cal,auto=autoOverride||S.auto||"end",cs=S.cal&&!isNaN(d2n(S.cal.start))?d2n(S.cal.start):-Infinity;
       // 開始日以「第幾個計入工期日」表示；有前置的工項改開始日＝調整延遲天數
       const setStart=no=>{if(!t.preds.length&&cal.day(no)<cs){toast("這樣開始日期會早於工程開始日期 "+fmt(cs)+"，請先到工期管理表調整");return false}
@@ -951,7 +955,11 @@ window.addEventListener("scroll",()=>{if(dp){dpHide()}if(dpFor)dpPlace()},true);
 function select(id){selId=id;document.querySelectorAll("#left .row").forEach(r=>r.classList.toggle("sel",+r.dataset.id===id))}
 $("left").addEventListener("focusin",e=>{const row=e.target.closest(".row[data-id]");if(row)select(+row.dataset.id)});
 $("left").addEventListener("click",e=>{const tw=e.target.closest("[data-tw]");if(tw){const t=S.tasks[ix(+tw.dataset.tw)];if(t)mutate(()=>{t.collapsed=!t.collapsed},{noUndo:true});return}
-  const row=e.target.closest(".row[data-id]");if(row)select(+row.dataset.id)});
+  const row=e.target.closest(".row[data-id]");if(row)select(+row.dataset.id);
+  // 點到大項（摘要列）不能改的格子時，說明原因；如果是收合狀態就順便展開
+  if(row&&row.classList.contains("sum")&&e.target.closest(".x")&&e.target.tagName!=="INPUT"){const t=S.tasks[ix(+row.dataset.id)];
+    if(t&&t.collapsed){mutate(()=>{t.collapsed=false},{noUndo:true});toast("這一列是大項，工期和日期由底下的細項彙總。已幫您展開，請直接改細項")}
+    else toast("這一列是大項（粗體），工期、日期、權重由底下的細項彙總，不能直接改。請改它底下的細項")}});
 const need=()=>{const i=ix(selId);if(i<0)toast("請先點選一列");return i};
 $("bAdd").onclick=()=>mutate(()=>{const i=ix(selId),id=S.nextId++;
   const t={id,name:"新工項",level:0,start:n2d(M.ps),dur:30,weight:0,pct:0,preds:[]};

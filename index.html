@@ -865,7 +865,8 @@ const T=()=>S.tasks, ix=id=>S.tasks.findIndex(t=>t.id===id);
 const subEnd=i=>{let j=i+1;while(j<T().length&&T()[j].level>T()[i].level)j++;return j};
 
 function applyEdit(id,f,val,autoOverride){const i=ix(id);if(i<0)return;const t=T()[i],c=M.C[i];
-  const b0={es:c.es,ef:c.ef,dur:c.dur,pe:M.pe,n:toast.n||0};
+  const b0={es:c.es,ef:c.ef,dur:c.dur,pe:M.pe,n:toast.n||0,par:[]};
+  for(let k=c.parent;k>=0;k=M.C[k].parent)b0.par.push({id:T()[k].id,dur:M.C[k].dur,es:M.C[k].es,ef:M.C[k].ef});
   setTimeout(()=>editNote(id,f,b0,autoOverride),0);
   mutate(()=>{
     if(f==="name"){if(t.name===val)return false;t.name=val}
@@ -944,6 +945,8 @@ function editNote(id,f,b0,auto){if(f!=="dur"&&f!=="start"&&f!=="end")return;if((
   if(!ch.length)return;
   let msg="第 "+(i+1)+" 項："+ch.join("，");
   if(f==="start"&&t.preds.length)msg+="（這一項有前置，改開始日等於調整延遲天數，前置欄已更新）";
+  // 大項的工期是「最早的細項開始日」到「最晚的細項完成日」，細項移動後可能跟著變
+  for(const q of b0.par){const k=ix(q.id);if(k<0)continue;const p=M.C[k];if(p.dur!==q.dur){msg+="。所屬大項「"+T()[k].name+"」的工期 "+q.dur+" → "+p.dur+" 天（大項工期是從最早細項開始到最晚細項完成，現在是 "+fmt(p.es)+" ～ "+fmt(Math.max(p.es,p.ef-1))+"）";break}}
   if(M.pe!==b0.pe)msg+="。全案預定完工日變為 "+fmt(M.pe-1);
   toast(msg)}
 // 在甘特圖上拖曳長條：拖中間整條平移（工期不變），拖右邊緣改完成日

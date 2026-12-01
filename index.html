@@ -360,6 +360,7 @@ table.cm td.sub{width:44px;min-width:44px;font-weight:700}
       <button id="ceHol" title="依人事行政總處辦公日曆表，把國定假日設為不計工期並寫上名稱">帶入國定假日</button>
       <label class="chk" for="ceHolMk" title="國定假日逢週六、週日時，政府機關另外補放的那一天"><input type="checkbox" id="ceHolMk">含補假</label>
       <button id="cePrev">往前加一個月</button><button id="ceNext">往後加一個月</button>
+      <button id="ceDelFirst" title="移除最前面那個月（連同該月的設定與備註）">移除最前一個月</button><button id="ceDelLast" title="移除最後面那個月（連同該月的設定與備註）">移除最後一個月</button>
     </div>
   </div>
   <div class="ce-tip">點「日曆天」那一列的格子，在 1（計入工期）和 0（不計工期）之間切換，按住拖曳可一次改一段。每一天的「備註」格都可以點進去寫字，例如決標、基設、颱風；節日以外的備註會當成里程碑標在甘特圖上方，要標哪些可在頁面下方「里程碑」面板勾選。上方「工程開始日期」是起算日（綠框那一格），之前的日子留空不計，累計日曆天從這天起算，工項也不會排在這天之前。契約工期和完工期限選填，填了之後排程超過會提醒。改完按「套用到進度表」才會生效。</div>
@@ -1144,6 +1145,14 @@ $("ceHol").onclick=()=>{edUse();const withMk=$("ceHolMk").checked,last=Math.roun
   toast("已帶入 "+n+" 天國定假日"+(withMk?"（含補假）":"（不含補假）")+(ed.start<lo||last>hi?"。內建資料只有 114 年 7 月到 116 年 12 月，其餘期間請自行設定":"")+"。按「套用到進度表」後生效")};
 $("cePrev").onclick=()=>{ed.lo--;drawCalEd();$("calEdBody").scrollTop=0};
 $("ceNext").onclick=()=>{ed.hi++;drawCalEd();const b=$("calEdBody");b.scrollTop=b.scrollHeight};
+// 移除多加的月份：只能移除工期範圍（開工月到預定完工月）以外的月份，該月的 0／1 設定與備註一起清掉
+function ceDropMonth(k){const mi=d=>{const x=new Date(d*DAY);return x.getUTCFullYear()*12+x.getUTCMonth()},nm=(Math.floor(k/12)-1911)+" 年 "+(k%12+1)+" 月";
+  if(ed.hi<=ed.lo){toast("只剩一個月，不能再移除");return false}
+  if(k>=mi(ed.start)&&k<=mi(Math.max(M.pe-1,ed.start))){toast(nm+"在工期範圍內（開工月到預定完工月），不能移除");return false}
+  let n=0;for(const m of [ed.off,ed.marks])for(const d of [...m.keys()])if(mi(d)===k){m.delete(d);n++}
+  toast("已移除 "+nm+(n?"，該月 "+n+" 筆設定與備註一併清除":"")+"。按「套用到進度表」後生效");return true}
+$("ceDelFirst").onclick=()=>{if(ceDropMonth(ed.lo)){ed.lo++;drawCalEd();$("calEdBody").scrollTop=0}};
+$("ceDelLast").onclick=()=>{if(ceDropMonth(ed.hi)){ed.hi--;drawCalEd();const b=$("calEdBody");b.scrollTop=b.scrollHeight}};
 const closeCalEd=()=>{$("calEd").classList.remove("on");ed=null;$("ceCancel").textContent="取消"};
 // 有還沒套用的修改時，取消要按兩次，避免改了半天沒套用就關掉
 const edSig=()=>JSON.stringify([ed.use,ed.snap,ed.limDays,ed.limDate,ed.start,ed.sunday,[...ed.off].sort((a,b)=>a[0]-b[0]),[...ed.marks].sort((a,b)=>a[0]-b[0])]);

@@ -1137,7 +1137,7 @@ function openCalEd(){const c=S.cal||{};ed={sunday:c.sunday!==false,off:new Map()
   for(const r of c.off||[]){const a=d2n(r.s),b=d2n(r.e);if(isNaN(a)||isNaN(b))continue;for(let d=a;d<=b&&d<a+3700;d++)if(!(ed.sunday&&isSun(d)))ed.off.set(d,r.note||"")}
   const mi=d=>{const x=new Date(d*DAY);return x.getUTCFullYear()*12+x.getUTCMonth()};
   ed.lo=Math.min(mi(M.t0),mi(ed.start));ed.hi=Math.max(mi(M.t1-1),mi(ed.start));$("ceStart").value=n2d(ed.start);for(const d of [...ed.off.keys(),...ed.marks.keys()]){ed.lo=Math.min(ed.lo,mi(d));ed.hi=Math.max(ed.hi,mi(d))}
-  $("ceSun").checked=ed.sunday;$("calEd").classList.add("on");drawCalEd();$("calEdBody").scrollTop=0}
+  $("ceSun").checked=ed.sunday;$("calEd").classList.add("on");drawCalEd();$("calEdBody").scrollTop=0;ed.sig=edSig();edArm=0}
 function drawCalEd(){const WK="日一二三四五六",ps=ed.start;let h="",cum=0;
   for(let k=ed.lo;k<=ed.hi;k++){const y=Math.floor(k/12),mo=k%12,s0=Math.round(Date.UTC(y,mo,1)/DAY),n=Math.round(Date.UTC(y,mo+1,1)/DAY)-s0;
     let r1=`<tr><th>${y-1911}年${mo+1}月</th>`,r2="<tr><th>星期</th>",r3="<tr><th>日曆天</th>",r4="<tr><th>累計日曆天</th>",r5="<tr><th>備註</th>",sub=0;
@@ -1172,9 +1172,13 @@ $("ceHol").onclick=()=>{const withMk=$("ceHolMk").checked,last=Math.round(Date.U
   toast("已帶入 "+n+" 天國定假日"+(withMk?"（含補假）":"（不含補假）")+(ed.start<lo||last>hi?"。內建資料只有 114 年 7 月到 116 年 12 月，其餘期間請自行設定":"")+"。按「套用到進度表」後生效")};
 $("cePrev").onclick=()=>{ed.lo--;drawCalEd();$("calEdBody").scrollTop=0};
 $("ceNext").onclick=()=>{ed.hi++;drawCalEd();const b=$("calEdBody");b.scrollTop=b.scrollHeight};
-const closeCalEd=()=>{$("calEd").classList.remove("on");ed=null};
-$("ceCancel").onclick=closeCalEd;
-document.addEventListener("keydown",e=>{if(e.key==="Escape"&&ed&&document.activeElement.id!=="ceNote")closeCalEd()});
+const closeCalEd=()=>{$("calEd").classList.remove("on");ed=null;$("ceCancel").textContent="取消"};
+// 有還沒套用的修改時，取消要按兩次，避免改了半天沒套用就關掉
+const edSig=()=>JSON.stringify([ed.start,ed.sunday,[...ed.off].sort((a,b)=>a[0]-b[0]),[...ed.marks].sort((a,b)=>a[0]-b[0])]);
+let edArm=0;
+const cancelCalEd=()=>{if(ed&&ed.sig&&edSig()!==ed.sig&&Date.now()-edArm>5000){edArm=Date.now();$("ceCancel").textContent="放棄修改";toast("工期管理表有還沒套用的修改。要保留請按「套用到進度表」；確定不要，再按一次「放棄修改」");setTimeout(()=>{if(ed)$("ceCancel").textContent="取消"},5000);return}edArm=0;closeCalEd()};
+$("ceCancel").onclick=cancelCalEd;
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&ed&&document.activeElement.id!=="ceNote")cancelCalEd()});
 $("ceApply").onclick=()=>{const ks=[...ed.off.keys()].filter(d=>!(ed.sunday&&isSun(d))).sort((a,b)=>a-b),runs=[];
   for(const d of ks){const L=runs[runs.length-1],n=ed.off.get(d)||"";
     if(L&&L.note===n&&(d-L.e===1||(ed.sunday&&d-L.e===2&&isSun(d-1))))L.e=d;else runs.push({s:d,e:d,note:n})}
@@ -1188,9 +1192,9 @@ let dl=null;
 function overlay(msg,node){$("ovMsg").textContent=msg;const b=$("ovBody");b.innerHTML="";b.appendChild(node);$("overlay").classList.add("on")}
 $("ovClose").onclick=()=>$("overlay").classList.remove("on");
 async function saveFile(filename,data,fallback){
-  if(dl){try{await dl.save({filename,data});toast("已送出下載："+filename);return}catch(e){if(e&&e.code==="declined")return;if(e&&e.code==="rate_limited"){toast("下載太頻繁，請稍等再試");return}}}
+  if(dl){try{await dl.save({filename,data});toast("已送出下載："+filename+(/\.json$/.test(filename)?"（含工項、工期管理表、權重與實際進度）":""));return}catch(e){if(e&&e.code==="declined")return;if(e&&e.code==="rate_limited"){toast("下載太頻繁，請稍等再試");return}}}
   // 不在 Claude 裡（例如 GitHub Pages 或本機開啟）時，用瀏覽器一般的下載
-  if(!window.claude){try{const url=URL.createObjectURL(data instanceof Blob?data:new Blob([data])),a=document.createElement("a");a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000);toast("已下載："+filename);return}catch(e){}}
+  if(!window.claude){try{const url=URL.createObjectURL(data instanceof Blob?data:new Blob([data])),a=document.createElement("a");a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000);toast("已下載："+filename+(/\.json$/.test(filename)?"（含工項、工期管理表、權重與實際進度）":""));return}catch(e){}}
   fallback()}
 const safeName=()=>(S.name||"工程").replace(/[\\/:*?"<>|]/g,"_").slice(0,60);
 function textFallback(txt,msg){const ta=document.createElement("textarea");ta.value=txt;ta.readOnly=true;ta.id="ovText";overlay(msg,ta);ta.select()}
@@ -1308,7 +1312,7 @@ function openWt(){we=true;const pr=S.price||{};$("wtTotal").value=pr.total?money
   let h=`<table class="wt"><tr><th>項次</th><th style="text-align:left">工項</th><th>工期</th><th>填入金額（元）</th><th>計算後金額（元）</th><th>權重 %</th></tr>`;
   S.tasks.forEach((t,i)=>{const sum=M.C[i].summary,pad=8+t.level*14,v=S.amtAlloc?t.amtIn:(sum?0:t.amount);
     h+=`<tr class="${sum?"sum":""}"><td class="n">${i+1}</td><td style="padding-left:${pad}px">${esc(t.name)}</td><td class="w" style="width:60px">${M.C[i].dur}</td><td class="r"><input id="wi-${t.id}" data-wt="${t.id}" type="text" inputmode="numeric" autocomplete="off" value="${v?money(v):""}" aria-label="${esc(t.name)} 金額"></td><td class="r" id="wa-${t.id}"></td><td class="w" id="ww-${t.id}"></td></tr>`});
-  $("wtBody").innerHTML=h+"</table>";$("wtEd").classList.add("on");wtCalc();$("wtBody").scrollTop=0}
+  $("wtBody").innerHTML=h+"</table>";$("wtEd").classList.add("on");wtCalc();$("wtBody").scrollTop=0;wtSig0=wtSig();wtArm=0}
 function wtRead(){const ex=[];let bad=false;S.tasks.forEach(t=>{const v=pm($("wi-"+t.id).value);if(isNaN(v))bad=true;ex.push(v>0?v:null)});
   const total=pm($("wtTotal").value),price={total:isNaN(total)?0:total};if(isNaN(total))bad=true;
   WTF.forEach(f=>{const v=pm($(f[1]).value);if(isNaN(v))bad=true;price[f[0]]=isNaN(v)?0:v});const ded=deductSum(price);
@@ -1325,8 +1329,11 @@ $("wtEd").addEventListener("input",e=>{if(e.target.tagName==="INPUT")wtCalc()});
 $("wtEd").addEventListener("focusout",e=>{const el=e.target;if(el.tagName!=="INPUT")return;const v=pm(el.value);if(!isNaN(v))el.value=v?money(v):""});
 $("wtEd").addEventListener("keydown",e=>{if(e.key!=="Enter"||!e.target.dataset.wt)return;e.preventDefault();const all=[...document.querySelectorAll("#wtBody input")],k=all.indexOf(e.target);if(all[k+1]){all[k+1].focus();all[k+1].select()}else e.target.blur()});
 $("wtTax5").onclick=()=>{const t=pm($("wtTotal").value);if(!(t>0)){toast("請先填契約總價");return}$("wtTax").value=money(Math.round(t/1.05*0.05));wtCalc()};
-const closeWt=()=>{$("wtEd").classList.remove("on");we=null};
-$("wtCancel").onclick=closeWt;
+const closeWt=()=>{$("wtEd").classList.remove("on");we=null;$("wtCancel").textContent="取消"};
+const wtSig=()=>[...document.querySelectorAll("#wtEd input")].map(i=>i.value.replace(/,/g,"")).join("|");
+let wtArm=0,wtSig0="";
+const cancelWt=()=>{if(we&&wtSig()!==wtSig0&&Date.now()-wtArm>5000){wtArm=Date.now();$("wtCancel").textContent="放棄修改";toast("權重計算有還沒套用的修改。要保留請按「套用到進度表」；確定不要，再按一次「放棄修改」");setTimeout(()=>{if(we)$("wtCancel").textContent="取消"},5000);return}wtArm=0;closeWt()};
+$("wtCancel").onclick=cancelWt;
 $("wtApply").onclick=()=>{const r=wtRead();if(r.bad){toast("有金額看不懂，請只填數字（可加千分位逗號）");return}
   if(r.total>0&&r.ded>=r.total){toast("要扣除的四項費用合計不能大於或等於總價");return}
   if(r.al.over.length){toast("第 "+r.al.over.map(k=>k+1).join("、")+" 項：底下細項已填的金額合計超過大項金額，請先調整");return}
@@ -1334,7 +1341,7 @@ $("wtApply").onclick=()=>{const r=wtRead();if(r.bad){toast("有金額看不懂�
   closeWt();mutate(()=>{S.tasks.forEach((t,i)=>{t.amtIn=r.ex[i]!=null?r.ex[i]:undefined;if(!M.C[i].summary)t.amount=r.al.amt[i]});S.amtAlloc=true;S.price=r.price;S.weightBy="amount";if(!S.cols)S.cols=defCols();S.cols.amount=true});
   toast("已套用，權重依金額自動計算")};
 $("bWt").onclick=openWt;
-document.addEventListener("keydown",e=>{if(e.key==="Escape"&&we&&document.activeElement.tagName!=="INPUT")closeWt()});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&we&&document.activeElement.tagName!=="INPUT")cancelWt()});
 
 /* ---------- 工期管理表單獨匯出（Excel／PDF） ---------- */
 // fromEd=true 時取編輯視窗裡目前的內容（含尚未套用的修改），否則取已套用的工期管理表

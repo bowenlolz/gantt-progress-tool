@@ -242,6 +242,7 @@ table.cm td.sub{width:44px;min-width:44px;font-weight:700}
         <label class="chk" for="cDone" title="在長條中間用一條黑線標出已完成的比例"><input type="checkbox" id="cDone">完成度線</label>
         <label class="chk" for="cDates"><input type="checkbox" id="cDates">長條旁的完成日期</label>
         <label class="chk" for="cToday"><input type="checkbox" id="cToday">資料日期線</label>
+        <label class="chk" for="cLimit"><input type="checkbox" id="cLimit">完工期限線</label>
         <label class="chk" for="cMarks"><input type="checkbox" id="cMarks">里程碑</label>
         <div class="msep"></div>
       <details class="sub" id="rowMenu"><summary>顯示哪些工項</summary><div class="subpop">
@@ -670,7 +671,7 @@ function chartSvg(P,ppd,show,opt){opt=opt||{};
   const labs=[],ends=[];
   for(const k of M.marksR)if(k.d>=T0&&k.d<T1)labs.push({x:X(k.d),t:k.note+" "+fmtS(k.d),c:P.ink});
   const showSd=show.today!==false&&M.sd>=T0&&M.sd<T1;
-  if(M.deadline!=null&&M.deadline>=T0&&M.deadline<T1)labs.push({x:X(M.deadline+1),t:"完工期限 "+fmtS(M.deadline),c:P.crit,dl:1});
+  if(show.limit!==false&&M.deadline!=null&&M.deadline>=T0&&M.deadline<T1)labs.push({x:X(M.deadline+1),t:"完工期限 "+fmtS(M.deadline),c:P.crit,dl:1});
   if(showSd)labs.push({x:X(M.sd+1),t:"資料日期 "+fmtS(M.sd),c:P.today});
   labs.sort((a,b)=>a.x-b.x);
   for(const l of labs){l.w=[...l.t].reduce((a,ch)=>a+(ch.charCodeAt(0)>255?11.5:6.6),0);l.left=l.x+l.w+6>W;const x0=l.left?l.x-4-l.w:l.x+4;
@@ -718,7 +719,7 @@ function chartSvg(P,ppd,show,opt){opt=opt||{};
   // 資料日期線
   const sx=X(M.sd+1);
   if(showSd)s+=`<line x1="${f(sx)}" y1="${HH}" x2="${f(sx)}" y2="${HH+bodyH}" stroke="${P.today}" stroke-width="1.5" stroke-dasharray="5 3"/>`;
-  if(M.deadline!=null&&M.deadline>=T0&&M.deadline<T1){const x=X(M.deadline+1);s+=`<line x1="${f(x)}" y1="${HH}" x2="${f(x)}" y2="${HH+bodyH}" stroke="${P.crit}" stroke-width="1.5"/>`}
+  if(show.limit!==false&&M.deadline!=null&&M.deadline>=T0&&M.deadline<T1){const x=X(M.deadline+1);s+=`<line x1="${f(x)}" y1="${HH}" x2="${f(x)}" y2="${HH+bodyH}" stroke="${P.crit}" stroke-width="1.5"/>`}
   // 長條
   const ymid=r=>HH+r*RH+RH/2;
   Rw.forEach((r,k)=>{const x1=X(r.es),x2=X(r.ef),w=Math.max(x2-x1,0),y=HH+k*RH;
@@ -837,7 +838,7 @@ function render(){
   $("trashList").innerHTML=tr.map(p=>`<div class="mrow"><span style="flex:1;overflow:hidden;text-overflow:ellipsis">${esc(p.name||"未命名工程")}</span><button data-restore="${p.id}">還原</button><button data-purge="${p.id}">永久刪除</button></div>`).join("");
   const ps=$("projSel");ps.innerHTML=live().map(p=>`<option value="${p.id}">${esc(p.name||"未命名工程")}</option>`).join("");ps.value=pid;
   if($("statusDate")!==document.activeElement)$("statusDate").value=S.statusDate;if(!$("recDate").value)$("recDate").value=S.statusDate;
-  $("cCrit").checked=S.show.crit;$("cLinks").checked=S.show.links;$("cCurve").checked=S.show.curve;$("cDates").checked=S.show.dates;$("cDone").checked=!!S.show.done;$("cToday").checked=S.show.today!==false;$("cMarks").checked=S.show.marks!==false;
+  $("cCrit").checked=S.show.crit;$("cLinks").checked=S.show.links;$("cCurve").checked=S.show.curve;$("cDates").checked=S.show.dates;$("cDone").checked=!!S.show.done;$("cToday").checked=S.show.today!==false;$("cLimit").checked=S.show.limit!==false;$("cMarks").checked=S.show.marks!==false;
   if(keep){const el=$(keep);if(el&&el!==document.activeElement)el.focus();if(el&&navSel&&el.select)el.select()}navSel=false;
 }
 function toast(msg){toast.n=(toast.n||0)+1;const t=$("toast");t.textContent=msg;t.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove("on"),Math.max(3200,msg.length*110))}
@@ -1037,7 +1038,7 @@ $("rowList").addEventListener("change",e=>{if(e.target.dataset.root){const v=e.t
 const showAll=()=>mutate(()=>{T().forEach(t=>t.hidden=false);S.show.root=true});
 $("rwAll").onclick=showAll;
 $("rwSel").onclick=()=>{const i=need();if(i<0)return;mutate(()=>{setHidden(i,true);selId=null})};
-[["cCrit","crit"],["cLinks","links"],["cCurve","curve"],["cDates","dates"],["cMarks","marks"],["cDone","done"],["cToday","today"]].forEach(([id,k])=>$(id).onchange=e=>mutate(()=>{S.show[k]=e.target.checked},{noUndo:true}));
+[["cCrit","crit"],["cLinks","links"],["cCurve","curve"],["cDates","dates"],["cMarks","marks"],["cDone","done"],["cToday","today"],["cLimit","limit"]].forEach(([id,k])=>$(id).onchange=e=>mutate(()=>{S.show[k]=e.target.checked},{noUndo:true}));
 $("projName").addEventListener("change",e=>mutate(()=>{S.name=e.target.value||"未命名工程"}));
 $("statusDate").addEventListener("change",e=>{if(isNaN(d2n(e.target.value)))return;mutate(()=>{S.statusDate=e.target.value});$("recDate").value=S.statusDate});
 $("notes").addEventListener("click",e=>{if(e.target.id==="bShowAll")showAll();
@@ -1436,7 +1437,7 @@ async function buildXlsx(){await loadLib("lib/exceljs.min.js",()=>!!window.Excel
   const NX=xs.length,LAST=NC+NX,H0=5,R0=H0+1;   // 表頭佔第 3～5 列，資料從第 6 列開始
   ws.columns=[...defs.map(d=>({width:d.w})),...xs.map(()=>({width:unit==="week"?5:unit==="day"?2.9:unit==="xun"?3.4:2.7}))];
   ws.mergeCells(1,1,1,LAST);Object.assign(ws.getCell(1,1),{value:S.name+" 預定進度表",font:ft({size:14,bold:true}),alignment:ctr});ws.getRow(1).height=26;
-  ws.mergeCells(2,1,2,LAST);Object.assign(ws.getCell(2,1),{value:"資料日期 "+fmt(M.sd)+"　開工 "+fmt(M.ps)+"　預定完工 "+fmt(M.pe-1)+"　總工期 "+M.durTotal+" 天"+(M.cal.on?"（依工期管理表，扣除不計工期日）":"（日曆天）")+(M.deadline!=null?"　完工期限 "+fmt(M.deadline):"")+[["主辦機關",(S.sheet||{}).agency],["監造單位",(S.sheet||{}).supervisor],["承攬廠商",(S.sheet||{}).contractor]].filter(x=>x[1]).map(x=>"　"+x[0]+"："+x[1]).join("")+"　（綠線：資料日期"+(M.deadline!=null?"；紅線：完工期限":"")+"）",font:ft({color:{argb:A(P.muted)}})});
+  ws.mergeCells(2,1,2,LAST);Object.assign(ws.getCell(2,1),{value:"資料日期 "+fmt(M.sd)+"　開工 "+fmt(M.ps)+"　預定完工 "+fmt(M.pe-1)+"　總工期 "+M.durTotal+" 天"+(M.cal.on?"（依工期管理表，扣除不計工期日）":"（日曆天）")+(M.deadline!=null?"　完工期限 "+fmt(M.deadline):"")+[["主辦機關",(S.sheet||{}).agency],["監造單位",(S.sheet||{}).supervisor],["承攬廠商",(S.sheet||{}).contractor]].filter(x=>x[1]).map(x=>"　"+x[0]+"："+x[1]).join("")+(S.show.today!==false||(M.deadline!=null&&S.show.limit!==false)?"　（"+[S.show.today!==false?"綠線：資料日期":"",M.deadline!=null&&S.show.limit!==false?"紅線：完工期限":""].filter(Boolean).join("；")+"）":""),font:ft({color:{argb:A(P.muted)}})});
   defs.forEach((d,i)=>{ws.mergeCells(3,i+1,H0,i+1);Object.assign(ws.getCell(3,i+1),{value:d.h,font:ft({bold:true}),alignment:Object.assign({wrapText:true},ctr),fill:fill(P.head),border:bd})});
   for(let tier=0;tier<3;tier++){let j=0;while(j<NX){let e=j;while(e+1<NX&&xs[e+1].k[tier][0]===xs[j].k[tier][0])e++;
       if(e>j)ws.mergeCells(3+tier,NC+1+j,3+tier,NC+1+e);
@@ -1444,7 +1445,7 @@ async function buildXlsx(){await loadLib("lib/exceljs.min.js",()=>!!window.Excel
       for(let q=j;q<=e;q++)ws.getCell(3+tier,NC+1+q).border=bd;j=e+1}}
   const mode=S.barMode||"crit",Rw=rows();
   // 資料日期、完工期限所在的那一欄，在右側畫一條粗線
-  const sdCol=S.show.today!==false?xs.findIndex(x=>M.sd>=x.s&&M.sd<x.e):-1,dlCol=M.deadline!=null?xs.findIndex(x=>M.deadline>=x.s&&M.deadline<x.e):-1;
+  const sdCol=S.show.today!==false?xs.findIndex(x=>M.sd>=x.s&&M.sd<x.e):-1,dlCol=M.deadline!=null&&S.show.limit!==false?xs.findIndex(x=>M.deadline>=x.s&&M.deadline<x.e):-1;
   const vline=j=>j===dlCol?{style:"medium",color:{argb:A(P.crit)}}:j===sdCol?{style:"mediumDashed",color:{argb:A(P.today)}}:null;
   const mEnd=j=>j===NX-1||xs[j+1].mk!==xs[j].mk;
   Rw.forEach((r,k)=>{const R=R0+k,t=r.root?null:S.tasks[r.i],crit=S.show.crit&&r.crit,ph=PHASE[(r.phase||0)%PHASE.length];

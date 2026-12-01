@@ -75,6 +75,15 @@ label.chk{display:inline-flex;gap:4px;align-items:center;font-size:13px;padding:
 .colpop{max-width:calc(100vw - 32px)}
 @media (max-width:700px){.left{position:static}.stat{min-width:0;flex:1 1 30%}#projName{font-size:19px}}
 .row input.err{outline:2px solid var(--warn);outline-offset:-2px;color:var(--warn)}
+[hidden]{display:none!important}
+#selOps{padding-left:8px;border-left:1px solid var(--grid)}
+details.sub>summary{cursor:pointer;font-size:13px;padding:4px 6px;border-radius:4px}
+details.sub>summary:hover{background:var(--head)}
+details.sub>summary::before{content:"▸ ";color:var(--muted)}
+details.sub[open]>summary::before{content:"▾ "}
+.subpop{display:flex;flex-direction:column;gap:2px;padding:2px 0 6px 12px}
+.ce-opts{display:flex;flex-direction:column;gap:0}
+#calEdBody.unused{opacity:.45}
 .colbtns{display:flex;gap:4px;margin-top:6px;padding-top:6px;border-top:1px solid var(--grid)}
 .rz{position:absolute;right:-4px;top:0;bottom:0;width:9px;cursor:col-resize;z-index:4}
 .rz:hover,.rz.on{background:var(--accent);opacity:.35}
@@ -205,21 +214,22 @@ table.cm td.sub{width:44px;min-width:44px;font-weight:700}
     <div class="grp" aria-label="編輯工項">
       <button id="bAdd" class="primary" title="在選取列下方新增">＋ 新增工項</button>
       <button id="bDel" title="刪除選取列（含子項）">刪除</button>
-      <button id="bOut" title="升階">◀ 升階</button>
-      <button id="bIn" title="降階，成為上一列的子項">降階 ▶</button>
-      <button id="bUp" title="上移">▲</button>
-      <button id="bDown" title="下移">▼</button>
+      <span id="selOps" class="grp" hidden title="對選取的那一列操作">
+        <button id="bOut" title="升階：提回上一層">◀ 升階</button>
+        <button id="bIn" title="降階：成為上一列的子項">降階 ▶</button>
+        <button id="bUp" title="上移">▲</button>
+        <button id="bDown" title="下移">▼</button>
+      </span>
     </div>
     <div class="grp">
       <button id="bUndo" title="復原上一步 (Ctrl+Z)">復原</button>
       <button id="bRedo" title="重做剛才復原的那一步 (Ctrl+Y)">重做</button>
     </div>
     <div class="grp">
-      <button id="bColl" title="把所有大項摺起來，只看摘要">全部收合</button>
-      <button id="bExp" title="展開所有大項">全部展開</button>
+      <button id="bColl" title="把所有大項摺起來只看摘要，再按一次全部展開">全部收合</button>
     </div>
     <div class="grp">
-      <details class="colmenu" id="viewMenu"><summary class="btn">檢視 ▾</summary><div class="colpop" style="min-width:250px">
+      <details class="colmenu" id="viewMenu"><summary class="btn">檢視 ▾</summary><div class="colpop" style="min-width:290px;max-height:78vh;overflow-y:auto">
         <div class="mrow">時間軸
           <select id="unitSel" aria-label="時間軸單位" style="font:inherit;font-size:13px;color:var(--ink);background:var(--surface);border:1px solid var(--grid-strong);border-radius:4px;padding:4px 6px"><option value="month">月</option><option value="xun">旬</option><option value="week">週</option><option value="day">日</option></select>
           <button id="bZoomOut" title="縮小時間軸">－</button><button id="bZoomIn" title="放大時間軸">＋</button></div>
@@ -233,12 +243,12 @@ table.cm td.sub{width:44px;min-width:44px;font-weight:700}
         <label class="chk" for="cDates"><input type="checkbox" id="cDates">長條旁的完成日期</label>
         <label class="chk" for="cToday"><input type="checkbox" id="cToday">資料日期線</label>
         <label class="chk" for="cMarks"><input type="checkbox" id="cMarks">里程碑</label>
-      </div></details>
-      <details class="colmenu" id="rowMenu"><summary class="btn">顯示工項 ▾</summary><div class="colpop" style="min-width:300px">
+        <div class="msep"></div>
+      <details class="sub" id="rowMenu"><summary>顯示哪些工項</summary><div class="subpop">
         <div id="rowList" style="max-height:340px;overflow-y:auto;display:flex;flex-direction:column"></div>
         <div class="colbtns"><button id="rwAll">全部顯示</button><button id="rwSel">隱藏選取列</button></div>
       </div></details>
-      <details class="colmenu" id="colMenu"><summary class="btn">顯示欄位 ▾</summary><div class="colpop">
+      <details class="sub" id="colMenu"><summary>顯示哪些欄位</summary><div class="subpop">
         <label class="chk" for="cc-dur"><input type="checkbox" id="cc-dur">工期</label>
         <label class="chk" for="cc-weight"><input type="checkbox" id="cc-weight">權重%</label>
         <label class="chk" for="cc-amount"><input type="checkbox" id="cc-amount">金額</label>
@@ -249,31 +259,10 @@ table.cm td.sub{width:44px;min-width:44px;font-weight:700}
         <label class="chk" for="cc-float"><input type="checkbox" id="cc-float">浮時</label>
         <div class="colbtns"><button id="ccAll">全部顯示</button><button id="ccNone">只留工項</button></div>
       </div></details>
-      <details class="colmenu" id="setMenu"><summary class="btn">設定 ▾</summary><div class="colpop" style="min-width:320px">
-        <div class="mrow">自動計算
-          <select id="autoSel" title="改工期、開始、完成其中一欄時，哪一欄跟著自動重算" style="font:inherit;font-size:13px;color:var(--ink);background:var(--surface);border:1px solid var(--grid-strong);border-radius:4px;padding:4px 6px">
-            <option value="end">完成日期（依開始＋工期）</option>
-            <option value="dur">工期（依開始＋完成）</option>
-            <option value="start">開始日期（依完成＋工期回推）</option>
-          </select></div>
-        <div class="mrow">工期算法
-          <select id="durMode" title="各工項的工期天數怎麼數" style="font:inherit;font-size:13px;color:var(--ink);background:var(--surface);border:1px solid var(--grid-strong);border-radius:4px;padding:4px 6px">
-            <option value="free">依工期管理表，日期照填（可落在不計工期日）</option>
-            <option value="cal">依工期管理表，日期自動避開不計工期日</option>
-            <option value="plain">區間天數（開始到完成每天都算）</option>
-          </select></div>
-        <div class="mrow">權重
-          <select id="weightBy" title="權重自己填，或由各工項金額自動換算" style="font:inherit;font-size:13px;color:var(--ink);background:var(--surface);border:1px solid var(--grid-strong);border-radius:4px;padding:4px 6px"><option value="manual">自行填寫</option><option value="amount">依金額換算</option></select></div>
-        <div class="msep"></div>
-        <div class="mrow"><label for="limDays">契約工期（天）</label><input id="limDays" type="number" min="0" step="1"></div>
-        <div class="mrow"><label for="limDate">完工期限</label><input id="limDate" type="date"></div>
-        <p style="margin:2px 0 0;font-size:12px;color:var(--muted)">填了契約工期或完工期限後，排出來的完工日超過會提醒，圖上也會標出期限。</p>
-        <div class="msep"></div>
-        <button id="bSample">新增一個範例專案</button>
       </div></details>
     </div>
     <div class="grp">
-      <button id="bCalEdit2">工期管理表</button>
+      <button id="bCalEdit2" title="開工日、契約工期、工期管理表、國定假日">工期設定</button>
       <button id="bWt">權重計算</button>
     </div>
     <div class="grp">
@@ -285,6 +274,8 @@ table.cm td.sub{width:44px;min-width:44px;font-weight:700}
         <div class="msep"></div>
         <button id="bSave" title="把目前這個專案存成 .json">存檔（目前專案）</button>
         <button id="bSaveAll" title="把所有專案存成一個備份檔">備份全部專案</button>
+        <div class="msep"></div>
+        <button id="bSample">新增一個範例專案</button>
       </div></details>
       <label class="btn" for="fOpen" title="開啟之前存的專案檔或備份檔">開啟檔案<input id="fOpen" type="file" accept=".json,application/json" hidden></label>
     </div>
@@ -304,29 +295,6 @@ table.cm td.sub{width:44px;min-width:44px;font-weight:700}
         <label class="field" for="recPct">累計實際 %<input id="recPct" type="number" min="0" max="100" step="0.01" style="width:110px"></label>
         <button id="bRecAdd">加入紀錄</button>
         <button id="bRecNow" class="primary">依各工項完成% 記錄到資料日期</button>
-      </div>
-    </div>
-    <div class="panel">
-      <h2>工期管理表（不計工期日）</h2>
-      <p>「設定」裡的工期算法有三種：「依工期管理表，日期照填」是工期只數計入工期的日子，但開始、完成日可以填在不計工期的日子上；「日期自動避開」會把日期推到計入工期日；「區間天數」則每天都算，這張表只用來統計全案計入天數和契約期限。切換或修改時，各工項的開始、完成日期不變，工期天數重新計數。</p>
-      <div class="addrec" style="margin:0 0 10px">
-        <label class="field" for="calMode">工期管理表
-          <select id="calMode"><option value="1">使用工期管理表</option><option value="0">不使用（全案都算日曆天）</option></select></label>
-        <label class="chk" for="calSun"><input type="checkbox" id="calSun">星期日不計工期</label>
-      </div>
-      <div class="tblwrap calwrap"><table class="rec" id="calTable"></table></div>
-      <div class="addrec">
-        <label class="field" for="calS">起<input id="calS" type="date"></label>
-        <label class="field" for="calE">迄<input id="calE" type="date"></label>
-        <label class="field" for="calNote">備註<input id="calNote" type="text" style="width:110px" placeholder="例：細設審查"></label>
-        <button id="bCalAdd">加入不計工期期間</button>
-      </div>
-      <div class="addrec">
-        <label class="btn" for="fCal">匯入工期管理表 (.xlsx)<input id="fCal" type="file" accept=".xlsx" hidden></label>
-        <button id="bCalEdit" class="primary">開啟編輯視窗</button>
-        <button id="bCalXlsx">匯出 Excel</button>
-        <button id="bCalPdf">匯出 PDF</button>
-        <button id="bCalPreset">套用範例工期管理表</button>
       </div>
     </div>
     <div class="panel">
@@ -355,11 +323,11 @@ table.cm td.sub{width:44px;min-width:44px;font-weight:700}
     <div class="panel">
       <h2>使用方式</h2>
       <ul>
-        <li>工期、開始、完成三欄都可以改，日期直接打字（例如 <code>2026/4/30</code>、民國 <code>115/4/30</code>，或只打 <code>4/30</code>），按 Enter 生效。工具列的「自動計算」決定哪一欄跟著重算：算完成日期（開始＋工期）、算工期（開始＋完成）、或回推開始日期（完成＋工期）。工期依下方「工期管理表」計數，星期日、假日與不計工期的期間會跳過；延遲天數也用同樣算法。</li>
+<li>工期、開始、完成三欄都可以改：改工期→重算完成日；改開始日→整段平移（工期不變）；改完成日→重算工期。想改完成日但工期不變、回推開始日，在完成日格子按 Shift+Enter。日期直接打字（<code>2026/4/30</code>、民國 <code>115/4/30</code>、<code>4/30</code> 或 <code>20260430</code>）。</li>
         <li>「前置」填前一工項的項次，例如 <code>9</code>；多個用逗號 <code>19,23</code>。可加關係與延遲天數：<code>19FS+14</code>（完成後 14 天才開始）、<code>9SS+5</code>、<code>12FF</code>。</li>
         <li>有前置的工項，開始日由前置決定；直接改它的開始日，會自動換算成延遲天數。</li>
         <li>要徑是總浮時為 0 的工項，以紅色顯示。「浮時」欄是可延誤而不影響完工日的天數。</li>
-        <li>權重只填在最下層工項，上層自動加總；工具列「權重」選「依金額換算」後，改填「金額」欄，權重會依金額自動算出。按「權重計算」可開啟專用視窗，填契約總價、職業安全衛生費、品質作業管制費、稅金、利潤及其他費用和各工項金額（也可以只填大項金額，剩餘依細項工期比例分配），權重＝計算後金額÷（總價−職業安全衛生費−品質作業管制費−稅金−利潤及其他費用）。預定進度是把各工項權重在工期內平均攤提後累計。</li>
+        <li>權重只填在最下層工項，上層自動加總；只要有填金額，權重就改由金額自動算出（沒填金額時照表格上自己打的權重）。按「權重計算」可開啟專用視窗，填契約總價、職業安全衛生費、品質作業管制費、稅金、利潤及其他費用和各工項金額（也可以只填大項金額，剩餘依細項工期比例分配），權重＝計算後金額÷（總價−職業安全衛生費−品質作業管制費−稅金−利潤及其他費用）。預定進度是把各工項權重在工期內平均攤提後累計。</li>
         <li>不想顯示的工項可用工具列「顯示工項」取消勾選；隱藏後仍照常計算，匯出圖片與 PDF 也不會出現。</li>
         <li>表格操作：Enter 跳到下一列同一欄（Shift+Enter 往上），↑↓ 換列，Esc 放棄修改。在「工項」欄貼上 Excel 複製的多列資料，會一次變成多個工項（有 1.1、1.1.1 這類編號時自動分階層）。點進日期格，右邊的小按鈕可開月曆點選。拖「工項」欄名右緣可調整欄寬。</li>
         <li>甘特圖上可以直接拖曳長條：拖中間是整條平移（工期不變），拖右邊緣是改完成日。「時間軸」可切換月、旬、週、日。</li>
@@ -372,23 +340,35 @@ table.cm td.sub{width:44px;min-width:44px;font-weight:700}
     </div>
   </div>
 </div>
-<div id="calEd" role="dialog" aria-label="編輯工期管理表">
+<div id="calEd" role="dialog" aria-label="工期設定">
   <div class="ce-head">
-    <h2>工期管理表</h2>
-    <label class="field" for="ceStart" style="flex-direction:row;align-items:center;gap:6px;font-size:13px;color:var(--ink)">工程開始日期<input id="ceStart" type="date"></label>
-    <label class="chk" for="ceSun"><input type="checkbox" id="ceSun">星期日不計工期</label>
-    <button id="ceHol" title="依人事行政總處辦公日曆表，把國定假日設為不計工期並寫上名稱">帶入國定假日</button>
-    <label class="chk" for="ceHolMk" title="國定假日逢週六、週日時，政府機關另外補放的那一天"><input type="checkbox" id="ceHolMk">含補假</label>
-    <button id="cePrev">往前加一個月</button><button id="ceNext">往後加一個月</button>
-    <button id="ceXlsx" title="匯出目前視窗裡的內容（含尚未套用的修改）">匯出 Excel</button><button id="cePdf" title="匯出目前視窗裡的內容（含尚未套用的修改）">匯出 PDF</button>
+    <h2>工期設定</h2>
+    <label class="btn" for="fCal" title="讀入 Excel 的工期管理表（每月一組年月／星期／日曆天／備註）">匯入 Excel<input id="fCal" type="file" accept=".xlsx" hidden></label>
+    <button id="ceXlsx" title="匯出目前視窗裡的工期管理表">匯出 Excel</button><button id="cePdf" title="匯出目前視窗裡的工期管理表">匯出 PDF</button>
     <button id="ceCancel">取消</button><button id="ceApply" class="primary">套用到進度表</button>
   </div>
-  <div class="ce-tip">點「日曆天」那一列的格子，在 1（計入工期）和 0（不計工期）之間切換，按住拖曳可一次改一段。每一天的「備註」格都可以點進去寫字，例如決標、基設、颱風；節日以外的備註會當成里程碑標在甘特圖上方，要標哪些可在頁面下方「里程碑」面板勾選。上方「工程開始日期」是起算日（綠框那一格），之前的日子留空不計，累計日曆天從這天起算，工項也不會排在這天之前。改完按「套用到進度表」才會生效。</div>
+  <div class="wt-sum">
+    <label class="field" for="ceStart">工程開始日期<input id="ceStart" type="date"></label>
+    <label class="field" for="ceLimDays">契約工期（天）<input id="ceLimDays" type="number" min="0" step="1" placeholder="選填"></label>
+    <label class="field" for="ceLimDate">完工期限<input id="ceLimDate" type="date"></label>
+    <div class="ce-opts">
+      <label class="chk" for="ceUse" title="不勾選時，全案每天都算工期，下面的月曆不會用到"><input type="checkbox" id="ceUse">使用工期管理表（不勾：每天都算工期）</label>
+      <label class="chk" for="ceSnap" title="勾選後，開始或完成日填在不計工期的日子時，會自動移到計入工期的日子"><input type="checkbox" id="ceSnap">開始、完成日自動避開不計工期日</label>
+      <label class="chk" for="ceSun"><input type="checkbox" id="ceSun">星期日不計工期</label>
+    </div>
+    <div class="grp">
+      <button id="ceHol" title="依人事行政總處辦公日曆表，把國定假日設為不計工期並寫上名稱">帶入國定假日</button>
+      <label class="chk" for="ceHolMk" title="國定假日逢週六、週日時，政府機關另外補放的那一天"><input type="checkbox" id="ceHolMk">含補假</label>
+      <button id="cePrev">往前加一個月</button><button id="ceNext">往後加一個月</button>
+    </div>
+  </div>
+  <div class="ce-tip">點「日曆天」那一列的格子，在 1（計入工期）和 0（不計工期）之間切換，按住拖曳可一次改一段。每一天的「備註」格都可以點進去寫字，例如決標、基設、颱風；節日以外的備註會當成里程碑標在甘特圖上方，要標哪些可在頁面下方「里程碑」面板勾選。上方「工程開始日期」是起算日（綠框那一格），之前的日子留空不計，累計日曆天從這天起算，工項也不會排在這天之前。契約工期和完工期限選填，填了之後排程超過會提醒。改完按「套用到進度表」才會生效。</div>
   <div id="calEdBody"></div>
 </div>
 <div id="wtEd" role="dialog" aria-label="權重計算">
   <div class="ce-head">
     <h2>權重計算</h2>
+    <button id="wtClear" title="清掉下表所有金額；套用後權重改回在表格上自己填">清除全部金額</button>
     <button id="wtCancel">取消</button><button id="wtApply" class="primary">套用到進度表</button>
   </div>
   <div class="wt-sum">
@@ -492,7 +472,7 @@ function sanitize(o){
       preds:(Array.isArray(t.preds)?t.preds:[]).filter(p=>p&&Number.isInteger(p.id)).map(p=>({id:p.id,type:["FS","SS","FF","SF"].includes(p.type)?p.type:"FS",lag:Math.round(+p.lag||0)}))}});
   st.actuals=(Array.isArray(o.actuals)?o.actuals:[]).filter(a=>a&&!isNaN(d2n(a.date))).map(a=>({date:a.date,pct:Math.min(100,Math.max(0,+a.pct||0))}));
   st.cal=o.cal&&typeof o.cal==="object"?{on:!!o.cal.on,plain:!!o.cal.plain,free:!!o.cal.free,sunday:o.cal.sunday!==false,start:isNaN(d2n(o.cal.start))?undefined:o.cal.start,off:(Array.isArray(o.cal.off)?o.cal.off:[]).filter(r=>r&&!isNaN(d2n(r.s))&&!isNaN(d2n(r.e))).map(r=>({s:r.s,e:r.e,note:String(r.note||"")})),marks:(Array.isArray(o.cal.marks)?o.cal.marks:[]).filter(r=>r&&!isNaN(d2n(r.d))&&r.note).map(r=>Object.assign({d:r.d,note:String(r.note)},typeof r.show==="boolean"?{show:r.show}:{}))}:null;
-  st.weightBy=o.weightBy==="amount"?"amount":"manual";st.amtAlloc=!!o.amtAlloc;
+  st.wManual=o.wManual!==undefined?!!o.wManual:o.weightBy==="manual";st.amtAlloc=!!o.amtAlloc;   // wManual：舊版選「自行填寫」的專案，金額先不拿來算權重
   const lm=o.limit||{};st.limit={days:Math.max(0,Math.round(+lm.days||0)),date:isNaN(d2n(lm.date))?"":lm.date};
   st.price=o.price&&typeof o.price==="object"?Object.fromEntries([["total"],...DEDUCT].map(d=>[d[0],Math.max(0,+o.price[d[0]]||0)])):null;
   st.barMode=["crit","phase","single"].includes(o.barMode)?o.barMode:"crit";
@@ -503,7 +483,7 @@ function sanitize(o){
 /* ---------- 工期管理表（不計工期日） ---------- */
 const PRESET_OFF=[{"s":"2026-08-17","e":"2026-08-28","note":"細設審查"},{"s":"2026-10-10","e":"2026-10-10","note":"國慶"},{"s":"2027-01-01","e":"2027-01-01","note":"元旦"},{"s":"2027-02-05","e":"2027-02-10","note":"春節"}];
 const PRESET_MARKS=[{"d":"2026-02-27","note":"決標"},{"d":"2026-03-02","note":"基設"},{"d":"2026-05-18","note":"細設"},{"d":"2026-08-31","note":"施工"}];
-const presetCal=()=>({on:true,sunday:true,start:"2026-03-02",off:JSON.parse(JSON.stringify(PRESET_OFF)),marks:JSON.parse(JSON.stringify(PRESET_MARKS))});
+const presetCal=()=>({on:true,free:true,sunday:true,start:"2026-03-02",off:JSON.parse(JSON.stringify(PRESET_OFF)),marks:JSON.parse(JSON.stringify(PRESET_MARKS))});
 // 備註預設：節日不標在甘特圖上，其餘（決標、基設、施工…）視為里程碑會標示；可逐項勾選
 const HOL=/^(228|二二八|和平紀念日?|元旦|小年夜|除夕|初[一二三四五六]|春節|清明|兒童節?|勞動節?|端午|中秋|教師節?|國慶|雙十|光復節?|行憲(紀念日)?|補假|彈性放假)$/;
 // 國定假日（行政院人事行政總處辦公日曆表，114 年下半年至 116 年）；第三欄 1＝補假
@@ -577,7 +557,8 @@ function compute(st){
       if(r.over.length||r.under.length)amtWarn={over:r.over,under:r.under}}
     let amtTotal=0;for(let i=0;i<n;i++)if(!C[i].summary)amtTotal+=T[i].amount||0;
     const pr=st.price,pb0=pr?pr.total-deductSum(pr):0,priceBase=pb0>0?pb0:0,base=priceBase||amtTotal;
-    if(st.weightBy==="amount"&&amtTotal>0)for(let i=0;i<n;i++)if(!C[i].summary)T[i].weight=+(((T[i].amount||0)/base)*100).toFixed(6);
+    const byAmt=amtTotal>0&&!st.wManual;
+    if(byAmt)for(let i=0;i<n;i++)if(!C[i].summary)T[i].weight=+(((T[i].amount||0)/base)*100).toFixed(6);
     const indeg=C.map(c=>c.links.length);
     C.forEach((c,i)=>c.links.forEach(l=>C[l.from].succ.push({to:i,type:l.type,lag:l.lag})));
     const q=[],order=[];
@@ -631,7 +612,7 @@ function compute(st){
     const leaves=order.map(i=>({oes:C[i].oes,es:C[i].es,ef:Math.max(C[i].ef,C[i].es+1),dur:C[i].dur,w:C[i].w}));
     const W=leaves.reduce((a,l)=>a+l.w,0);
     const wd=order.reduce((a,i)=>a+C[i].w*C[i].pct,0);
-    const m={amtTotal,amtWarn,priceBase,C,cal,ps,pe,W,leaves,cycle,sd,durTotal:cal.cnt(pe)-cal.cnt(ps),actualNow:W?wd/W:0,critN:order.filter(i=>C[i].crit).length};
+    const m={byAmt,amtTotal,amtWarn,priceBase,C,cal,ps,pe,W,leaves,cycle,sd,durTotal:cal.cnt(pe)-cal.cnt(ps),actualNow:W?wd/W:0,critN:order.filter(i=>C[i].crit).length};
     // 時間軸範圍：整月
     let lo=ps,hi=pe-1;
     const a=st.actuals.map(r=>d2n(r.date)).sort((x,y)=>x-y);
@@ -793,7 +774,7 @@ function render(){
   CK.forEach(k=>{L.classList.toggle("h-"+k,!cols[k]);$("cc-"+k).checked=!!cols[k]});
   L.style.setProperty("--cols","34px "+(S.nameW||220)+"px "+CK.map((k,i)=>cols[k]?CW[i]+"px":"").join(" "));
   let h=`<div class="lhead" style="height:${HH}px"><div>項次</div><div style="position:relative">工項<i class="rz" id="nameRz" title="拖曳調整工項欄寬度"></i></div><div class="x">工期<br>(天)</div><div class="x">權重%</div><div class="x">金額</div><div class="x">開始日期</div><div class="x">完成日期</div><div class="x">前置</div><div class="x">完成%</div><div class="x">浮時</div></div>`;
-  const wOk=Math.abs(M.W-100)<0.005,byAmt=S.weightBy==="amount"&&M.amtTotal>0;
+  const wOk=Math.abs(M.W-100)<0.005,byAmt=M.byAmt;
   if(S.show.root!==false)h+=`<div class="row root"><div class="no">0</div><div><span class="ro" title="${esc(S.name)}">${esc(S.name)}</span></div><div class="x r"><span class="ro">${M.cal.plain?M.pe-M.ps:M.durTotal}</span></div><div class="x r"><span class="ro${wOk?"":" warn"}">${num(M.W)}</span></div><div class="x r"><span class="ro">${M.amtTotal?money(M.amtTotal):""}</span></div><div class="x"><span class="ro">${fmt(M.ps)}</span></div><div class="x"><span class="ro">${fmt(M.pe-1)}</span></div><div class="x"></div><div class="x r"><span class="ro">${num(M.actualNow,1)}</span></div><div class="x"></div></div>`;
   const vis=visMask();
   S.tasks.forEach((t,i)=>{if(!vis[i])return;const c=M.C[i],id=t.id,pad=6+t.level*14;
@@ -807,7 +788,7 @@ function render(){
       h+=byAmt?`<div class="x r"><span class="ro" title="依金額自動換算">${num(c.wDisp)}</span></div>`:`<div class="x"><input id="f-${id}-weight" data-f="weight" type="number" min="0" step="0.01" value="${+num(t.weight,4)}" aria-label="權重"></div>`;
       h+=`<div class="x"><input id="f-${id}-amount" data-f="amount" type="text" inputmode="numeric" autocomplete="off" style="text-align:right${c.amtAuto?";color:var(--muted);font-style:italic":""}" title="${c.amtAuto?"由大項金額依工期比例分配；直接輸入可改成固定金額":""}" value="${t.amount?money(t.amount):""}" aria-label="金額"></div>`;
       h+=`<div class="x"><input id="f-${id}-start" data-f="start" type="text" inputmode="decimal" autocomplete="off" value="${fmt(c.es)}" aria-label="開始日期"></div>`;
-      h+=`<div class="x"><input id="f-${id}-end" data-f="end" type="text" inputmode="decimal" autocomplete="off" value="${fmt(Math.max(c.es,c.ef-1))}" aria-label="完成日期"></div>`;
+      h+=`<div class="x"><input id="f-${id}-end" data-f="end" type="text" inputmode="decimal" autocomplete="off" title="Enter：重算工期；Shift+Enter：工期不變，回推開始日" value="${fmt(Math.max(c.es,c.ef-1))}" aria-label="完成日期"></div>`;
       h+=`<div class="x"><input id="f-${id}-pred" data-f="pred" type="text"${predErr&&predErr.id===id?` class="err" title="${esc(predErr.msg)}" value="${esc(predErr.text)}"`:` value="${esc(predText(t))}"`} aria-label="前置工項"></div>`;
       h+=`<div class="x"><input id="f-${id}-pct" data-f="pct" type="number" min="0" max="100" step="1" value="${t.pct}" aria-label="完成百分比"></div>`;
       h+=`<div class="x r fl${c.float<=0?" zero":""}"><span class="ro">${c.float}</span></div>`;
@@ -831,17 +812,16 @@ function render(){
   if(hidN)nt+=`<div class="note">已隱藏 ${hidN} 個工項（仍照常計算工期、權重與要徑，只是不顯示）。<button id="bShowAll">全部顯示</button></div>`;
   const rl=$("rowList"),rst=rl.scrollTop;
   rl.innerHTML=`<label class="chk" for="rw-root" style="padding-left:6px;font-weight:700"><input type="checkbox" id="rw-root" data-root="1"${S.show.root===false?"":" checked"}>0　${esc(S.name)}（整體）</label>`+S.tasks.map((t,i)=>`<label class="chk" for="rw-${t.id}" style="padding-left:${6+t.level*12}px${M.C[i].summary?";font-weight:700":""}"><input type="checkbox" id="rw-${t.id}" data-row="${t.id}"${t.hidden?"":" checked"}>${i+1}　${esc(t.name)}</label>`).join("");rl.scrollTop=rst;
-  if(S.weightBy==="amount"&&!M.amtTotal)nt+=`<div class="note warnbar">權重設定為「依金額換算」，但還沒有填金額。請在「金額」欄填各工項的契約金額，權重會自動算出。</div>`;
   if(M.amtWarn){const nm=k=>"「"+(k+1)+" "+S.tasks[k].name+"」";
     if(M.amtWarn.over.length)nt+=`<div class="note warnbar">${esc(M.amtWarn.over.map(nm).join("、"))} 底下細項已填的金額合計超過大項金額，請調整。<button id="bWtOpen2">開啟權重計算</button></div>`;
     if(M.amtWarn.under.length)nt+=`<div class="note warnbar">${esc(M.amtWarn.under.map(nm).join("、"))} 的大項金額還有剩餘，但底下沒有可分配的細項（細項都已填金額或工期為 0）。</div>`}
-  const amtBad=S.weightBy==="amount"&&M.amtTotal>0&&M.priceBase>0&&Math.abs(M.amtTotal-M.priceBase)>=0.5;
+  const amtBad=M.byAmt&&M.priceBase>0&&Math.abs(M.amtTotal-M.priceBase)>=0.5;
   if(amtBad)nt+=`<div class="note warnbar">各工項金額合計 ${money(M.amtTotal)} 元，和計算基準（總價 − 職業安全衛生費 − 品質作業管制費 − 稅金 − 利潤及其他費用）${money(M.priceBase)} 元差 ${money(Math.abs(M.priceBase-M.amtTotal))} 元，所以權重合計是 ${num(M.W)}%。<button id="bWtOpen">開啟權重計算</button></div>`;
-  if(!wOk&&S.tasks.length&&S.weightBy!=="amount")nt+=`<div class="note warnbar">權重合計 ${num(M.W)}%，應為 100%。<button id="bNorm">按比例調整為 100%</button></div>`;
+  if(!wOk&&S.tasks.length&&!M.byAmt)nt+=`<div class="note warnbar">權重合計 ${num(M.W)}%，應為 100%。<button id="bNorm">按比例調整為 100%</button></div>`;
   $("notes").innerHTML=nt;
   $("legend").innerHTML=legendItems(P).map(g=>g[2]==="bar"?`<span><i class="lg-bar" style="background:${g[0]}${g[3]?";box-shadow:0 0 0 2px "+g[3]:""}"></i>${esc(g[1])}</span>`:g[2]==="done"?`<span><i class="lg-bar" style="background:linear-gradient(${g[0]} 0 0) center/100% 4px no-repeat,${P.grid}"></i>${esc(g[1])}</span>`:g[2]==="off"?`<span><i class="lg-bar" style="background:${g[0]};opacity:.3;height:12px"></i>${esc(g[1])}</span>`:`<span><i class="lg-line" style="border-color:${g[0]}${g[2]==="dash"?";border-top-style:dashed":""}"></i>${esc(g[1])}</span>`).join("");
-  $("barMode").value=S.barMode||"crit";$("unitSel").value=S.unit||"month";$("weightBy").value=S.weightBy||"manual";$("durMode").value=M.cal.free?"free":M.cal.plain?"plain":"cal";
-  if($("limDays")!==document.activeElement)$("limDays").value=(S.limit&&S.limit.days)||"";if($("limDate")!==document.activeElement)$("limDate").value=(S.limit&&S.limit.date)||"";
+  $("barMode").value=S.barMode||"crit";$("unitSel").value=S.unit||"month";$("selOps").hidden=ix(selId)<0;
+  $("bColl").textContent=S.tasks.some((t,i)=>M.C[i].summary&&!t.collapsed)||!S.tasks.some((t,i)=>M.C[i].summary)?"全部收合":"全部展開";
   renderCal();
   // 實際紀錄表
   let rt=`<tr><th>日期</th><th>累計實際 %</th><th>當日預定 %</th><th>差異</th><th></th></tr>`;
@@ -856,7 +836,7 @@ function render(){
   $("trashList").innerHTML=tr.map(p=>`<div class="mrow"><span style="flex:1;overflow:hidden;text-overflow:ellipsis">${esc(p.name||"未命名工程")}</span><button data-restore="${p.id}">還原</button><button data-purge="${p.id}">永久刪除</button></div>`).join("");
   const ps=$("projSel");ps.innerHTML=live().map(p=>`<option value="${p.id}">${esc(p.name||"未命名工程")}</option>`).join("");ps.value=pid;
   if($("statusDate")!==document.activeElement)$("statusDate").value=S.statusDate;if(!$("recDate").value)$("recDate").value=S.statusDate;
-  $("cCrit").checked=S.show.crit;$("cLinks").checked=S.show.links;$("cCurve").checked=S.show.curve;$("cDates").checked=S.show.dates;$("cDone").checked=!!S.show.done;$("cToday").checked=S.show.today!==false;$("cMarks").checked=S.show.marks!==false;$("autoSel").value=S.auto||"end";
+  $("cCrit").checked=S.show.crit;$("cLinks").checked=S.show.links;$("cCurve").checked=S.show.curve;$("cDates").checked=S.show.dates;$("cDone").checked=!!S.show.done;$("cToday").checked=S.show.today!==false;$("cMarks").checked=S.show.marks!==false;
   if(keep){const el=$(keep);if(el&&el!==document.activeElement)el.focus();if(el&&navSel&&el.select)el.select()}navSel=false;
 }
 function toast(msg){const t=$("toast");t.textContent=msg;t.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove("on"),Math.max(3200,msg.length*110))}
@@ -886,12 +866,12 @@ const subEnd=i=>{let j=i+1;while(j<T().length&&T()[j].level>T()[i].level)j++;ret
 function applyEdit(id,f,val,autoOverride){const i=ix(id);if(i<0)return;const t=T()[i],c=M.C[i];
   mutate(()=>{
     if(f==="name"){if(t.name===val)return false;t.name=val}
-    else if(f==="amount"){const v=val.trim()===""?0:Number(val.replace(/[,，\s$]/g,""));if(!(v>=0)){toast("金額請填數字，例如 1,250,000");return}t.amount=v;t.amtIn=v>0?v:undefined}
+    else if(f==="amount"){const v=val.trim()===""?0:Number(val.replace(/[,，\s$]/g,""));if(!(v>=0)){toast("金額請填數字，例如 1,250,000");return}t.amount=v;t.amtIn=v>0?v:undefined;S.wManual=false}
     else if(f==="weight"){const v=+val;if(!(v>=0)){toast("權重請填 0 以上的數字");return}t.weight=v}
     else if(f==="pct"){const v=+val;if(!(v>=0&&v<=100)){toast("完成% 請填 0 到 100");return}t.pct=v}
     else if(f==="dur"||f==="start"||f==="end"){
       if(f!=="dur"){const iso=parseDate(val,f==="start"?c.es:c.ef-1);if(!iso){toast("看不懂這個日期，請用 2026/4/30 的寫法（也可以打民國 115/4/30、只打 4/30，或純數字 20260430）");return}val=iso}
-      const cal=M.cal,auto=autoOverride||S.auto||"end",cs=S.cal&&!isNaN(d2n(S.cal.start))?d2n(S.cal.start):-Infinity;
+      const cal=M.cal,auto=autoOverride||"end",cs=S.cal&&!isNaN(d2n(S.cal.start))?d2n(S.cal.start):-Infinity;
       // 開始日以「第幾個計入工期日」表示；有前置的工項改開始日＝調整延遲天數
       const setStart=no=>{if(!t.preds.length&&cal.day(no)<cs){toast("這樣開始日期會早於工程開始日期 "+fmt(cs)+"，請先到工期管理表調整");return false}
         if(cal.free){if(t.preds.length){const g=cal.cnt(no)-cal.cnt(c.es);t.preds.forEach(p=>p.lag+=g);t.lead=cal.cday(cal.cnt(no))-no}else{t.start=n2d(no);t.lead=0}return true}
@@ -922,13 +902,15 @@ function applyEdit(id,f,val,autoOverride){const i=ix(id);if(i<0)return;const t=T
       pendingPred={id,text:val};if(predErr&&predErr.id===id)predErr=null;t.preds=r.preds}
   })}
 
-$("left").addEventListener("change",e=>{const el=e.target,row=el.closest(".row");if(!row||!el.dataset.f)return;const id=+row.dataset.id,f=el.dataset.f,v=el.value;setTimeout(()=>applyEdit(id,f,v),0)});
+$("left").addEventListener("change",e=>{const el=e.target,row=el.closest(".row");if(!row||!el.dataset.f)return;const id=+row.dataset.id,f=el.dataset.f,v=el.value,au=el.dataset.auto||undefined;delete el.dataset.auto;setTimeout(()=>applyEdit(id,f,v,au),0)});
 // 鍵盤：Enter 跳到下一列同一欄（Shift+Enter 往上），上下方向鍵換列，Esc 放棄修改
 let navSel=false;
 function navRow(el,dir){const f=el.dataset.f,rs=[...document.querySelectorAll("#left .row[data-id]")],k=rs.indexOf(el.closest(".row"));
   for(let j=k+dir;j>=0&&j<rs.length;j+=dir){const t=rs[j].querySelector('input[data-f="'+f+'"]');if(t){navSel=true;t.focus();t.select();return true}}return false}
 $("left").addEventListener("keydown",e=>{const el=e.target;if(el.tagName!=="INPUT"||!el.dataset.f)return;
-  if(e.key==="Enter"){e.preventDefault();if(!navRow(el,e.shiftKey?-1:1))el.blur()}
+  if(e.key==="Enter"){e.preventDefault();
+    if(e.shiftKey&&el.dataset.f==="end"){el.dataset.auto="start";if(!navRow(el,1))el.blur()}   // 完成日按 Shift+Enter：工期不變，回推開始日
+    else if(!navRow(el,e.shiftKey?-1:1))el.blur()}
   else if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();navRow(el,e.key==="ArrowDown"?1:-1)}
   else if(e.key==="Escape"){el.value=el.defaultValue;el.blur()}});
 // 4 從 Excel 貼上多列：在「工項」欄貼上時，每一列變成一個工項
@@ -989,7 +971,7 @@ $("dp").addEventListener("click",e=>{const n=e.target.dataset.dpn,d=e.target.dat
 document.addEventListener("pointerdown",e=>{if(dp&&!$("dp").contains(e.target)&&e.target.id!=="dpBtn"){dpHide();if(!(e.target.dataset&&(e.target.dataset.f==="start"||e.target.dataset.f==="end")))dpBtnHide()}});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&dp){dpHide();dpBtnHide()}});
 window.addEventListener("scroll",()=>{if(dp){dpHide()}if(dpFor)dpPlace()},true);
-function select(id){selId=id;document.querySelectorAll("#left .row").forEach(r=>r.classList.toggle("sel",+r.dataset.id===id))}
+function select(id){selId=id;$("selOps").hidden=ix(id)<0;document.querySelectorAll("#left .row").forEach(r=>r.classList.toggle("sel",+r.dataset.id===id))}
 $("left").addEventListener("focusin",e=>{const row=e.target.closest(".row[data-id]");if(row)select(+row.dataset.id)});
 $("left").addEventListener("click",e=>{const tw=e.target.closest("[data-tw]");if(tw){const t=S.tasks[ix(+tw.dataset.tw)];if(t)mutate(()=>{t.collapsed=!t.collapsed},{noUndo:true});return}
   const row=e.target.closest(".row[data-id]");if(row)select(+row.dataset.id);
@@ -1014,15 +996,8 @@ function doUndo(){if(!undo.length){toast("沒有可復原的步驟");return}redo
 function doRedo(){if(!redo.length){toast("沒有可重做的步驟");return}undo.push(JSON.stringify(S));S=JSON.parse(redo.pop());predErr=null;M=compute(S);touch();persist();render()}
 $("bRedo").onclick=doRedo;
 $("bUndo").onclick=doUndo;
-$("bColl").onclick=()=>mutate(()=>{S.tasks.forEach((t,i)=>{if(M.C[i].summary)t.collapsed=true})},{noUndo:true});
-$("bExp").onclick=()=>mutate(()=>{S.tasks.forEach(t=>{t.collapsed=false})},{noUndo:true});
-$("durMode").onchange=e=>{const c=curCal(),v=e.target.value;c.plain=v==="plain";c.free=v==="free";if(v!=="plain")c.on=true;setCal(c);
-  toast({free:"工期依工期管理表計數，開始和完成日期照您填的，不會自動避開不計工期日",cal:"工期依工期管理表計數，開始和完成日期會自動避開不計工期日",plain:"工期改為區間天數：開始到完成每天都算"}[v]+"。各工項日期不變，工期天數已重數")};
-$("weightBy").onchange=e=>mutate(()=>{S.weightBy=e.target.value;if(S.weightBy==="amount"){if(!S.cols)S.cols=defCols();S.cols.amount=true}});
-$("limDays").onchange=e=>{const v=Math.max(0,Math.round(+e.target.value||0));mutate(()=>{if(!S.limit)S.limit={days:0,date:""};S.limit.days=v})};
-$("limDate").onchange=e=>{const v=e.target.value;if(v&&isNaN(d2n(v)))return;mutate(()=>{if(!S.limit)S.limit={days:0,date:""};S.limit.date=v})};
+$("bColl").onclick=()=>mutate(()=>{const open=S.tasks.some((t,i)=>M.C[i].summary&&!t.collapsed);S.tasks.forEach((t,i)=>{t.collapsed=open&&M.C[i].summary})},{noUndo:true});
 $("barMode").onchange=e=>mutate(()=>{S.barMode=e.target.value},{noUndo:true});
-$("autoSel").onchange=e=>{S.auto=e.target.value;persist();toast({end:"改開始或工期時，自動算完成日期",dur:"改開始或完成時，自動算工期",start:"改完成或工期時，自動回推開始日期"}[S.auto])};
 document.addEventListener("keydown",e=>{if(!(e.ctrlKey||e.metaKey)||/INPUT|TEXTAREA/.test(document.activeElement.tagName))return;const k=e.key.toLowerCase();
   if(k==="z"&&!e.shiftKey){e.preventDefault();doUndo()}else if(k==="y"||(k==="z"&&e.shiftKey)){e.preventDefault();doRedo()}});
 $("bZoomIn").onclick=()=>mutate(()=>{S.ppd=Math.min(40,S.ppd*1.3)},{noUndo:true});
@@ -1070,13 +1045,6 @@ $("trashList").addEventListener("click",e=>{const r=e.target.dataset.restore,x=e
 
 /* ---------- 工期管理表面板 ---------- */
 function renderCal(){const c=S.cal||{on:false,sunday:true,off:[]},cal=M.cal;
-  $("calMode").value=c.on?"1":"0";$("calSun").checked=c.sunday!==false;$("calSun").disabled=!c.on;
-  let h=`<tr><th>不計工期期間</th><th>不計天數</th><th style="text-align:left">備註</th><th></th></tr>`;
-  const rs=(c.off||[]).map((r,i)=>({r,i,s:d2n(r.s),e:d2n(r.e)})).sort((a,b)=>a.s-b.s);
-  if(!rs.length)h+=`<tr><td colspan="4" style="text-align:left;color:var(--muted)">沒有另外指定的不計工期期間。</td></tr>`;
-  for(const x of rs){const n=c.on?(x.e-x.s+1)-(cal.cnt(x.e+1)-cal.cnt(x.s)):x.e-x.s+1;
-    h+=`<tr><td>${fmt(x.s)}${x.e>x.s?" ～ "+fmt(x.e):""}</td><td>${n}</td><td style="text-align:left;white-space:normal">${esc(x.r.note||"")}</td><td><button data-caldel="${x.i}">刪除</button></td></tr>`}
-  $("calTable").innerHTML=h;
   let k=`<tr><th style="text-align:left">標示</th><th style="text-align:left">日期</th><th style="text-align:left">名稱</th><th></th></tr>`;
   const ms=(c.marks||[]).map((m,i)=>({m,i,d:d2n(m.d)})).sort((a,b)=>a.d-b.d);
   if(!ms.length)k+=`<tr><td colspan="4" style="text-align:left;color:var(--muted)">還沒有里程碑。可在下方加入，或在工期管理表的備註格填寫。</td></tr>`;
@@ -1088,13 +1056,6 @@ $("bMkAdd").onclick=()=>{const d=$("mkD").value,n=$("mkN").value.trim();if(isNaN
   mutate(()=>{if(!S.cal)S.cal={on:false,sunday:true,off:[]};if(!S.cal.marks)S.cal.marks=[];const o=S.cal.marks.find(m=>m.d===d);if(o){o.note=n;o.show=true}else S.cal.marks.push({d,note:n,show:true});S.show.marks=true});$("mkD").value=$("mkN").value=""};
 const curCal=()=>JSON.parse(JSON.stringify(S.cal||{on:false,sunday:true,off:[]}));
 const setCal=nc=>mutate(()=>{if(S.cal){if(nc.plain===undefined&&S.cal.plain)nc.plain=true;if(nc.free===undefined&&S.cal.free)nc.free=true}convertCal(S,nc)});
-$("calMode").onchange=e=>{const c=curCal();c.on=e.target.value==="1";setCal(c)};
-$("calSun").onchange=e=>{const c=curCal();c.sunday=e.target.checked;setCal(c)};
-$("calTable").addEventListener("click",e=>{const k=e.target.dataset.caldel;if(k==null)return;const c=curCal();c.off.splice(+k,1);setCal(c)});
-$("bCalAdd").onclick=()=>{const a=$("calS").value,b=$("calE").value||a;if(isNaN(d2n(a))){toast("請選起日");return}if(d2n(b)<d2n(a)){toast("迄日不能早於起日");return}
-  if(d2n(b)-d2n(a)>3650){toast("期間太長，請確認日期");return}
-  const c=curCal();c.on=true;c.off.push({s:a,e:b,note:$("calNote").value.trim()});setCal(c);$("calS").value=$("calE").value=$("calNote").value=""};
-$("bCalPreset").onclick=()=>{setCal(presetCal());toast("已套用範例工期管理表")};
 // 讀工期管理表：每月一組「年月／星期／日曆天／累計／備註」，日曆天填 0 的日子不計工期
 function parseCalRows(rows){const WK="日一二三四五六",off=new Map(),warn=[],marks=[];let months=0,start=null;
   for(let r=0;r<rows.length;r++){const m=/^\s*(\d{2,4})\s*年\s*(\d{1,2})\s*月/.exec(String((rows[r]||[])[0]==null?"":rows[r][0]));if(!m)continue;
@@ -1125,19 +1086,26 @@ $("fCal").addEventListener("change",async e=>{const f=e.target.files[0];e.target
   try{const wb=new window.ExcelJS.Workbook();await wb.xlsx.load(await f.arrayBuffer());let best=null;
     wb.eachSheet(ws=>{const r=parseCalRows(sheetRows(ws));if(!best||r.months>best.months)best=r});
     if(!best||!best.months){toast("找不到工期管理表的格式（每月需有「日曆天」一列）");return}
-    setCal({on:true,sunday:true,start:best.start,off:best.off,marks:best.marks});
-    toast("已匯入 "+best.months+" 個月、"+best.off.length+" 段不計工期期間"+(best.warn.length?"。"+best.warn.join("、")+" 的星期標示與實際日期不符，已略過，該月只扣星期日":""))}
+    if(!ed)openCalEd();   // 匯入的內容先放進視窗，確認後再按套用
+    ed.off=new Map();ed.marks=new Map();ed.sunday=true;ed.use=true;if(best.start&&!isNaN(d2n(best.start)))ed.start=d2n(best.start);
+    for(const r of best.off){const a=d2n(r.s),b=d2n(r.e);for(let d=a;d<=b&&d<a+3700;d++)if(!isSun(d))ed.off.set(d,r.note||"")}
+    for(const k of best.marks)if(!isNaN(d2n(k.d))&&k.note)ed.marks.set(d2n(k.d),k.note);
+    const mi=d=>{const x=new Date(d*DAY);return x.getUTCFullYear()*12+x.getUTCMonth()};for(const d of [ed.start,...ed.off.keys(),...ed.marks.keys()]){ed.lo=Math.min(ed.lo,mi(d));ed.hi=Math.max(ed.hi,mi(d))}
+    edSync();drawCalEd();
+    toast("已讀入 "+best.months+" 個月、"+best.off.length+" 段不計工期期間"+(best.warn.length?"。"+best.warn.join("、")+" 的星期標示與實際日期不符，已略過，該月只扣星期日":"")+"。確認後請按「套用到進度表」")}
   catch(err){toast("無法讀取這個檔案，請確認是 .xlsx 格式（舊的 .xls 請先用 Excel 另存成 .xlsx）")}});
 
 /* ---------- 工期管理表編輯視窗（月曆格式） ---------- */
 let ed=null,drag=null;
 const isSun=d=>(d+4)%7===0;
-function openCalEd(){const c=S.cal||{};ed={sunday:c.sunday!==false,off:new Map(),marks:new Map(),start:isNaN(d2n(c.start))?M.ps:d2n(c.start)};
+function openCalEd(){const c=S.cal||{};ed={sunday:c.sunday!==false,off:new Map(),marks:new Map(),start:isNaN(d2n(c.start))?M.ps:d2n(c.start),use:!!(c.on&&!c.plain),snap:!!(c.on&&!c.plain&&!c.free),limDays:(S.limit&&S.limit.days)||0,limDate:(S.limit&&S.limit.date)||""};
   for(const r of c.marks||[])if(!isNaN(d2n(r.d))&&r.note)ed.marks.set(d2n(r.d),r.note);
   for(const r of c.off||[]){const a=d2n(r.s),b=d2n(r.e);if(isNaN(a)||isNaN(b))continue;for(let d=a;d<=b&&d<a+3700;d++)if(!(ed.sunday&&isSun(d)))ed.off.set(d,r.note||"")}
   const mi=d=>{const x=new Date(d*DAY);return x.getUTCFullYear()*12+x.getUTCMonth()};
   ed.lo=Math.min(mi(M.t0),mi(ed.start));ed.hi=Math.max(mi(M.t1-1),mi(ed.start));$("ceStart").value=n2d(ed.start);for(const d of [...ed.off.keys(),...ed.marks.keys()]){ed.lo=Math.min(ed.lo,mi(d));ed.hi=Math.max(ed.hi,mi(d))}
-  $("ceSun").checked=ed.sunday;$("calEd").classList.add("on");drawCalEd();$("calEdBody").scrollTop=0;ed.sig=edSig();edArm=0}
+  edSync();$("calEd").classList.add("on");drawCalEd();$("calEdBody").scrollTop=0;ed.sig=edSig();edArm=0}
+function edSync(){$("ceSun").checked=ed.sunday;$("ceUse").checked=ed.use;$("ceSnap").checked=ed.snap;$("ceSnap").disabled=$("ceSun").disabled=!ed.use;$("ceStart").value=n2d(ed.start);$("ceLimDays").value=ed.limDays||"";$("ceLimDate").value=ed.limDate||"";$("calEdBody").classList.toggle("unused",!ed.use)}
+const edUse=()=>{if(!ed.use){ed.use=true;edSync()}};   // 動到月曆就當作要使用工期管理表
 function drawCalEd(){const WK="日一二三四五六",ps=ed.start;let h="",cum=0;
   for(let k=ed.lo;k<=ed.hi;k++){const y=Math.floor(k/12),mo=k%12,s0=Math.round(Date.UTC(y,mo,1)/DAY),n=Math.round(Date.UTC(y,mo+1,1)/DAY)-s0;
     let r1=`<tr><th>${y-1911}年${mo+1}月</th>`,r2="<tr><th>星期</th>",r3="<tr><th>日曆天</th>",r4="<tr><th>累計日曆天</th>",r5="<tr><th>備註</th>",sub=0;
@@ -1148,7 +1116,7 @@ function drawCalEd(){const WK="日一二三四五六",ps=ed.start;let h="",cum=0
       r4+=`<td class="cum">${d>=ps?cum:""}</td>`;r5+=`<td class="nt" data-n="${d}" title="${esc(nt)}">${esc(nt)}</td>`}
     h+=`<table class="cm">${r1}<td class="sub">小計</td></tr>${r2}<td></td></tr>${r3}<td class="sub">${sub}</td></tr>${r4}<td></td></tr>${r5}<td></td></tr></table>`}
   const b=$("calEdBody"),t=b.scrollTop;b.innerHTML=h;b.scrollTop=t}
-function ceSet(td,val){const d=+td.dataset.d;if(td.classList.contains("fix"))return;
+function ceSet(td,val){const d=+td.dataset.d;if(td.classList.contains("fix"))return;edUse();
   if(val){if(!ed.off.has(d)){ed.off.set(d,ed.marks.get(d)||"");ed.marks.delete(d)}}
   else if(ed.off.has(d)){const n=ed.off.get(d);if(n)ed.marks.set(d,n);ed.off.delete(d)}td.classList.toggle("off",val);td.textContent=val?0:1}
 $("calEdBody").addEventListener("pointerdown",e=>{const td=e.target.closest("td.cd");if(!td)return;
@@ -1165,7 +1133,11 @@ $("ceStart").onchange=e=>{const v=d2n(e.target.value);if(isNaN(v)){e.target.valu
   const x=new Date(v*DAY),k=x.getUTCFullYear()*12+x.getUTCMonth();ed.lo=Math.min(ed.lo,k);ed.hi=Math.max(ed.hi,k);drawCalEd();
   const c=document.querySelector("#calEdBody td.st");if(c)c.scrollIntoView({block:"center"})};
 $("ceSun").onchange=e=>{ed.sunday=e.target.checked;drawCalEd()};
-$("ceHol").onclick=()=>{const withMk=$("ceHolMk").checked,last=Math.round(Date.UTC(Math.floor(ed.hi/12),ed.hi%12+1,1)/DAY)-1;let n=0;
+$("ceUse").onchange=e=>{ed.use=e.target.checked;edSync()};
+$("ceSnap").onchange=e=>{ed.snap=e.target.checked};
+$("ceLimDays").onchange=e=>{ed.limDays=Math.max(0,Math.round(+e.target.value||0))};
+$("ceLimDate").onchange=e=>{ed.limDate=isNaN(d2n(e.target.value))?"":e.target.value};
+$("ceHol").onclick=()=>{edUse();const withMk=$("ceHolMk").checked,last=Math.round(Date.UTC(Math.floor(ed.hi/12),ed.hi%12+1,1)/DAY)-1;let n=0;
   for(const h of HOLIDAYS){const d=d2n(h[0]);if(d<ed.start||d>last||(h[2]&&!withMk))continue;
     if(ed.sunday&&isSun(d)){if(!ed.marks.get(d))ed.marks.set(d,h[1])}else{if(!ed.off.has(d))n++;if(!ed.off.get(d)){ed.off.set(d,h[1]);ed.marks.delete(d)}}}
   drawCalEd();const lo=d2n("2025-07-01"),hi=d2n("2027-12-31");
@@ -1174,7 +1146,7 @@ $("cePrev").onclick=()=>{ed.lo--;drawCalEd();$("calEdBody").scrollTop=0};
 $("ceNext").onclick=()=>{ed.hi++;drawCalEd();const b=$("calEdBody");b.scrollTop=b.scrollHeight};
 const closeCalEd=()=>{$("calEd").classList.remove("on");ed=null;$("ceCancel").textContent="取消"};
 // 有還沒套用的修改時，取消要按兩次，避免改了半天沒套用就關掉
-const edSig=()=>JSON.stringify([ed.start,ed.sunday,[...ed.off].sort((a,b)=>a[0]-b[0]),[...ed.marks].sort((a,b)=>a[0]-b[0])]);
+const edSig=()=>JSON.stringify([ed.use,ed.snap,ed.limDays,ed.limDate,ed.start,ed.sunday,[...ed.off].sort((a,b)=>a[0]-b[0]),[...ed.marks].sort((a,b)=>a[0]-b[0])]);
 let edArm=0;
 const cancelCalEd=()=>{if(ed&&ed.sig&&edSig()!==ed.sig&&Date.now()-edArm>5000){edArm=Date.now();$("ceCancel").textContent="放棄修改";toast("工期管理表有還沒套用的修改。要保留請按「套用到進度表」；確定不要，再按一次「放棄修改」");setTimeout(()=>{if(ed)$("ceCancel").textContent="取消"},5000);return}edArm=0;closeCalEd()};
 $("ceCancel").onclick=cancelCalEd;
@@ -1182,8 +1154,8 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape"&&ed&&document.active
 $("ceApply").onclick=()=>{const ks=[...ed.off.keys()].filter(d=>!(ed.sunday&&isSun(d))).sort((a,b)=>a-b),runs=[];
   for(const d of ks){const L=runs[runs.length-1],n=ed.off.get(d)||"";
     if(L&&L.note===n&&(d-L.e===1||(ed.sunday&&d-L.e===2&&isSun(d-1))))L.e=d;else runs.push({s:d,e:d,note:n})}
-  const nc={on:true,sunday:ed.sunday,start:n2d(ed.start),off:runs.map(r=>({s:n2d(r.s),e:n2d(r.e),note:r.note})),marks:[...ed.marks].filter(x=>x[1]).sort((a,b)=>a[0]-b[0]).map(x=>{const d=n2d(x[0]),o=(S.cal&&S.cal.marks||[]).find(m=>m.d===d);return Object.assign({d,note:x[1]},o&&typeof o.show==="boolean"?{show:o.show}:{})})};closeCalEd();setCal(nc);toast("已套用工期管理表，各工項工期天數已重新計數")};
-$("bCalEdit").onclick=openCalEd;$("bCalEdit2").onclick=openCalEd;
+  const lim={days:ed.limDays||0,date:ed.limDate||""},use=ed.use,nc={on:use,plain:false,free:use&&!ed.snap,sunday:ed.sunday,start:n2d(ed.start),off:runs.map(r=>({s:n2d(r.s),e:n2d(r.e),note:r.note})),marks:[...ed.marks].filter(x=>x[1]).sort((a,b)=>a[0]-b[0]).map(x=>{const d=n2d(x[0]),o=(S.cal&&S.cal.marks||[]).find(m=>m.d===d);return Object.assign({d,note:x[1]},o&&typeof o.show==="boolean"?{show:o.show}:{})})};closeCalEd();mutate(()=>{convertCal(S,nc);S.limit=lim});toast(use?"已套用工期設定，各工項日期不變、工期天數依工期管理表重新計數":"已套用工期設定：不使用工期管理表，每天都算工期")};
+$("bCalEdit2").onclick=openCalEd;
 
 document.querySelectorAll("[data-sh]").forEach(el=>el.addEventListener("change",()=>mutate(()=>{if(!S.sheet)S.sheet={};S.sheet[el.dataset.sh]=el.value.trim()})));
 /* ---------- 匯出 ---------- */
@@ -1337,9 +1309,10 @@ $("wtCancel").onclick=cancelWt;
 $("wtApply").onclick=()=>{const r=wtRead();if(r.bad){toast("有金額看不懂，請只填數字（可加千分位逗號）");return}
   if(r.total>0&&r.ded>=r.total){toast("要扣除的四項費用合計不能大於或等於總價");return}
   if(r.al.over.length){toast("第 "+r.al.over.map(k=>k+1).join("、")+" 項：底下細項已填的金額合計超過大項金額，請先調整");return}
-  if(!r.ex.some(v=>v!=null)){toast("請至少填一個金額");return}
-  closeWt();mutate(()=>{S.tasks.forEach((t,i)=>{t.amtIn=r.ex[i]!=null?r.ex[i]:undefined;if(!M.C[i].summary)t.amount=r.al.amt[i]});S.amtAlloc=true;S.price=r.price;S.weightBy="amount";if(!S.cols)S.cols=defCols();S.cols.amount=true});
+  if(!r.ex.some(v=>v!=null)){closeWt();mutate(()=>{S.tasks.forEach(t=>{t.amtIn=undefined;t.amount=0});S.amtAlloc=false;S.price=r.price});toast("金額都清空了，權重改回在表格上自己填");return}
+  closeWt();mutate(()=>{S.tasks.forEach((t,i)=>{t.amtIn=r.ex[i]!=null?r.ex[i]:undefined;if(!M.C[i].summary)t.amount=r.al.amt[i]});S.amtAlloc=true;S.price=r.price;S.wManual=false;if(!S.cols)S.cols=defCols();S.cols.amount=true});
   toast("已套用，權重依金額自動計算")};
+$("wtClear").onclick=()=>{document.querySelectorAll("#wtBody input").forEach(i=>{i.value=""});wtCalc();toast("已清空下表金額，按「套用到進度表」後權重改回自己填")};
 $("bWt").onclick=openWt;
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&we&&document.activeElement.tagName!=="INPUT")cancelWt()});
 
@@ -1408,7 +1381,6 @@ const calExport=(kind,fromEd)=>async()=>{toast(kind==="pdf"?"PDF 產生中，第
   try{if(kind==="pdf")saveFile(safeName()+"_工期管理表.pdf",await buildCalPdf(fromEd),()=>toast("這個畫面無法直接下載檔案"));
     else saveFile(safeName()+"_工期管理表.xlsx",new Blob([await buildCalXlsx(fromEd)]),()=>toast("這個畫面無法直接下載檔案"))}
   catch(e){toast("匯出失敗，請再試一次")}};
-$("bCalXlsx").onclick=calExport("xlsx",false);$("bCalPdf").onclick=calExport("pdf",false);
 $("ceXlsx").onclick=calExport("xlsx",true);$("cePdf").onclick=calExport("pdf",true);
 
 /* ---------- 匯出 Excel (.xlsx) ---------- */

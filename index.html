@@ -570,7 +570,7 @@ function compute(st){
         let es=-Infinity,lb=-Infinity;const fwd=(a,g)=>g?cal.cday(cal.cnt(a)+g-1)+1:a;
         for(const l of c.links){const p=C[l.from];
           const v=l.type==="FS"?cal.cday(cal.cnt(p.oef)+l.lag):l.type==="SS"?cal.cday(cal.cnt(p.oes)+l.lag):l.type==="FF"?cal.back(fwd(p.oef,l.lag),dur,tail):cal.back(fwd(p.oes,l.lag),dur,tail);
-          l.v=v;if(v>es)es=v;if(l.type==="FS"&&p.oef>lb)lb=p.oef}
+          l.v=v;if(v>es)es=v;if(l.type==="FS"&&l.lag>=0&&p.oef>lb)lb=p.oef}
         c.links.forEach(l=>l.driving=l.v===es);
         let k=T[i].lead||0;while(k>0&&es-1>=lb&&cal.isOff(es-1)){es--;k--}   // lead：開始日填在不計工期日時，往前多佔的那幾天
         c.oes=es}
@@ -840,7 +840,7 @@ function render(){
   $("cCrit").checked=S.show.crit;$("cLinks").checked=S.show.links;$("cCurve").checked=S.show.curve;$("cDates").checked=S.show.dates;$("cDone").checked=!!S.show.done;$("cToday").checked=S.show.today!==false;$("cMarks").checked=S.show.marks!==false;
   if(keep){const el=$(keep);if(el&&el!==document.activeElement)el.focus();if(el&&navSel&&el.select)el.select()}navSel=false;
 }
-function toast(msg){const t=$("toast");t.textContent=msg;t.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove("on"),Math.max(3200,msg.length*110))}
+function toast(msg){toast.n=(toast.n||0)+1;const t=$("toast");t.textContent=msg;t.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove("on"),Math.max(3200,msg.length*110))}
 // 多專案：每個專案各自存一份，另存一份清單與目前開啟的是哪一個
 let pid=null,plist=[];
 const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
@@ -865,6 +865,8 @@ const T=()=>S.tasks, ix=id=>S.tasks.findIndex(t=>t.id===id);
 const subEnd=i=>{let j=i+1;while(j<T().length&&T()[j].level>T()[i].level)j++;return j};
 
 function applyEdit(id,f,val,autoOverride){const i=ix(id);if(i<0)return;const t=T()[i],c=M.C[i];
+  const b0={es:c.es,ef:c.ef,dur:c.dur,pe:M.pe,n:toast.n||0};
+  setTimeout(()=>editNote(id,f,b0,autoOverride),0);
   mutate(()=>{
     if(f==="name"){if(t.name===val)return false;t.name=val}
     else if(f==="amount"){const v=val.trim()===""?0:Number(val.replace(/[,，\s$]/g,""));if(!(v>=0)){toast("金額請填數字，例如 1,250,000");return}t.amount=v;t.amtIn=v>0?v:undefined;S.wManual=false}
@@ -933,6 +935,17 @@ function pasteRows(id,txt){const lines=txt.replace(/\r/g,"").split("\n").map(l=>
       t.name=o.name;t.dur=dur;if(o.start)t.start=o.start;if(o.weight!=null)t.weight=o.weight;
       if(!(j===0&&reuse)){t.level=base.level+(o.depth!=null?o.depth-minD:0);T().splice(at++,0,t)}else if(o.depth!=null)t.level=base.level;n++});
     toast("已貼上 "+n+" 個工項"+(ds.length?"，並依編號分出階層":"")+"。貼錯可按「復原」")})}
+// 改完工期／開始／完成後，用一行字說明連帶重算了什麼，方便確認三欄有同步
+function editNote(id,f,b0,auto){if(f!=="dur"&&f!=="start"&&f!=="end")return;if((toast.n||0)!==b0.n)return;const i=ix(id);if(i<0)return;const c=M.C[i],t=T()[i];
+  const e0=Math.max(b0.es,b0.ef-1),e1=Math.max(c.es,c.ef-1),ch=[];
+  if(c.dur!==b0.dur)ch.push("工期 "+b0.dur+" → "+c.dur+" 天");
+  if(c.es!==b0.es)ch.push("開始日 "+fmt(b0.es)+" → "+fmt(c.es));
+  if(e1!==e0)ch.push("完成日 "+fmt(e0)+" → "+fmt(e1));
+  if(!ch.length)return;
+  let msg="第 "+(i+1)+" 項："+ch.join("，");
+  if(f==="start"&&t.preds.length)msg+="（這一項有前置，改開始日等於調整延遲天數，前置欄已更新）";
+  if(M.pe!==b0.pe)msg+="。全案預定完工日變為 "+fmt(M.pe-1);
+  toast(msg)}
 // 在甘特圖上拖曳長條：拖中間整條平移（工期不變），拖右邊緣改完成日
 let dg=null;
 $("chart").addEventListener("pointerdown",e=>{const el=e.target.closest&&e.target.closest("rect[data-bar]");if(!el||e.button)return;const id=+el.dataset.bar,i=ix(id);if(i<0)return;
@@ -957,6 +970,7 @@ const dpHide=()=>{$("dp").hidden=true;dp=null},dpBtnHide=()=>{$("dpBtn").hidden=
 $("left").addEventListener("focusin",e=>{const el=e.target;if(!el.dataset||(el.dataset.f!=="start"&&el.dataset.f!=="end")){if(!dp)dpBtnHide();return}
   dpFor=el.id;dpPlace()});
 function dpPlace(){const el=dpFor&&$(dpFor),b=$("dpBtn");if(!el){b.hidden=true;return}const r=el.getBoundingClientRect();b.style.left=(r.right-21)+"px";b.style.top=(r.top+3)+"px";b.hidden=false}
+$("left").addEventListener("focusout",e=>{if(e.target.dataset)setTimeout(()=>{delete e.target.dataset.auto},50)});
 $("left").addEventListener("focusout",()=>setTimeout(()=>{const a=document.activeElement;if(!dp&&!(a&&a.dataset&&(a.dataset.f==="start"||a.dataset.f==="end")))dpBtnHide()},120));
 function dpDraw(){const WK="日一二三四五六",s0=Math.round(Date.UTC(dp.y,dp.m,1)/DAY),n=Math.round(Date.UTC(dp.y,dp.m+1,1)/DAY)-s0,lead=(s0+4)%7;
   let h=`<div class="dph"><button data-dpn="-1" aria-label="上個月">‹</button><span>${dp.y} 年 ${dp.m+1} 月</span><button data-dpn="1" aria-label="下個月">›</button></div><div class="dpg">`+[...WK].map(c=>`<b>${c}</b>`).join("");
@@ -1464,7 +1478,7 @@ plist.filter(p=>p.del&&Date.now()-p.del>7*864e5).forEach(p=>{ls.del(KEY+":p:"+p.
   addProject(st)})();
 try{matchMedia("(prefers-color-scheme: dark)").addEventListener("change",render)}catch(e){}
 new MutationObserver(render).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});
-window.__gantt={buildCalPdf,buildCalXlsx,buildPdf,buildXlsx,chartCanvas,get S(){return S},get M(){return M},exportSvg,parseCalRows};
+window.__gantt={applyEdit,buildCalPdf,buildCalXlsx,buildPdf,buildXlsx,chartCanvas,get S(){return S},get M(){return M},exportSvg,parseCalRows};
 })();
 </script>
 </body>

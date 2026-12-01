@@ -1419,24 +1419,34 @@ async function buildXlsx(){await loadLib("lib/exceljs.min.js",()=>!!window.Excel
   const thin={style:"thin",color:{argb:"FFB7C1CC"}},bd={top:thin,left:thin,bottom:thin,right:thin},fill=h=>({type:"pattern",pattern:"solid",fgColor:{argb:A(h)}});
   const FONT="Microsoft JhengHei",ft=o=>Object.assign({name:FONT,size:10},o||{}),ctr={horizontal:"center",vertical:"middle"};
   wb.creator="工程進度表";wb.created=new Date();
-  /* 1. 預定進度表：工項表＋以旬為單位的甘特圖 */
+  /* 0. 進度表圖：和網頁、PDF 完全相同的畫面（含進度曲線、關聯線、期限線），以圖片放在第一張工作表 */
+  try{const e=exportSvg(),cv=await chartCanvas(2),w0=wb.addWorksheet("進度表圖",{views:[{showGridLines:false}],pageSetup:{orientation:"landscape",paperSize:8,fitToPage:true,fitToWidth:1,fitToHeight:1}});
+    const id=wb.addImage({base64:cv.toDataURL("image/png"),extension:"png"});w0.addImage(id,{tl:{col:0,row:0},ext:{width:e.W,height:e.H}})}catch(err){}
+  /* 1. 預定進度表：工項表＋以旬為單位的甘特圖（可在 Excel 裡編修；顯示的欄位跟網頁上勾選的一致） */
   const ws=wb.addWorksheet("預定進度表",{views:[{state:"frozen",xSplit:2,ySplit:4}],pageSetup:{orientation:"landscape",paperSize:8,fitToPage:true,fitToWidth:1,fitToHeight:0}});
-  const heads=["項次","工項","工期(天)","權重%","金額","開始日期","完成日期","前置","完成%","浮時"],wd=[6,40,9,9,14,12,12,10,8,7],NC=heads.length,xs=[];
+  const cv0=S.cols||defCols(),xs=[];
+  const defs=[{h:"項次",w:6,al:"center",get:r=>r.root?0:r.i+1},{h:"工項",w:42,name:1,get:r=>r.name},
+    {k:"dur",h:"工期(天)",w:9,get:r=>r.dur},{k:"weight",h:"權重%",w:9,fmt:"0.00",get:r=>+num(r.w)},{k:"amount",h:"金額",w:16,fmt:"#,##0",get:r=>r.amt?Math.round(r.amt):null},
+    {k:"start",h:"開始日期",w:14,al:"center",fmt:"yyyy/m/d",get:r=>D(r.es)},{k:"end",h:"完成日期",w:14,al:"center",fmt:"yyyy/m/d",get:r=>D(Math.max(r.es,r.ef-1))},
+    {k:"pred",h:"前置",w:12,al:"center",get:(r,t)=>{const p=t&&!r.summary?predText(t):"";return /^\d+$/.test(p)?+p:p}},
+    {k:"pct",h:"完成%",w:8,get:r=>+num(r.pct,1)},{k:"float",h:"浮時",w:7,crit:1,get:r=>r.float==null?null:r.float}].filter(d=>!d.k||cv0[d.k]),NC=defs.length;
   for(const m of M.months)[[m.s,m.s+10],[m.s+10,m.s+20],[m.s+20,m.e]].forEach((r,j)=>xs.push({s:r[0],e:r[1],m,j}));
-  ws.columns=[...wd.map(w=>({width:w})),...xs.map(()=>({width:2.7}))];const LAST=NC+xs.length;
+  ws.columns=[...defs.map(d=>({width:d.w})),...xs.map(()=>({width:2.7}))];const LAST=NC+xs.length;
   ws.mergeCells(1,1,1,LAST);Object.assign(ws.getCell(1,1),{value:S.name+" 預定進度表",font:ft({size:14,bold:true}),alignment:ctr});ws.getRow(1).height=26;
-  ws.mergeCells(2,1,2,LAST);Object.assign(ws.getCell(2,1),{value:"資料日期 "+fmt(M.sd)+"　開工 "+fmt(M.ps)+"　預定完工 "+fmt(M.pe-1)+"　總工期 "+M.durTotal+" 天"+(M.cal.on?"（依工期管理表，扣除不計工期日）":"（日曆天）")+[["主辦機關",(S.sheet||{}).agency],["監造單位",(S.sheet||{}).supervisor],["承攬廠商",(S.sheet||{}).contractor]].filter(x=>x[1]).map(x=>"　"+x[0]+"："+x[1]).join(""),font:ft({color:{argb:A(P.muted)}})});
-  heads.forEach((h,i)=>{ws.mergeCells(3,i+1,4,i+1);Object.assign(ws.getCell(3,i+1),{value:h,font:ft({bold:true}),alignment:Object.assign({wrapText:true},ctr),fill:fill(P.head),border:bd})});
+  ws.mergeCells(2,1,2,LAST);Object.assign(ws.getCell(2,1),{value:"資料日期 "+fmt(M.sd)+"　開工 "+fmt(M.ps)+"　預定完工 "+fmt(M.pe-1)+"　總工期 "+M.durTotal+" 天"+(M.cal.on?"（依工期管理表，扣除不計工期日）":"（日曆天）")+(M.deadline!=null?"　完工期限 "+fmt(M.deadline):"")+[["主辦機關",(S.sheet||{}).agency],["監造單位",(S.sheet||{}).supervisor],["承攬廠商",(S.sheet||{}).contractor]].filter(x=>x[1]).map(x=>"　"+x[0]+"："+x[1]).join("")+"　（綠線：資料日期"+(M.deadline!=null?"；紅線：完工期限":"")+"）",font:ft({color:{argb:A(P.muted)}})});
+  defs.forEach((d,i)=>{ws.mergeCells(3,i+1,4,i+1);Object.assign(ws.getCell(3,i+1),{value:d.h,font:ft({bold:true}),alignment:Object.assign({wrapText:true},ctr),fill:fill(P.head),border:bd})});
   M.months.forEach((m,i)=>{const c=NC+1+i*3;ws.mergeCells(3,c,3,c+2);Object.assign(ws.getCell(3,c),{value:m.y+"/"+(m.m+1),font:ft({bold:true,size:9}),alignment:ctr,fill:fill(P.head),border:bd});
     ["上","中","下"].forEach((t,j)=>Object.assign(ws.getCell(4,c+j),{value:t,font:ft({size:8,color:{argb:A(P.muted)}}),alignment:ctr,fill:fill(P.head),border:bd}))});
   const mode=S.barMode||"crit",Rw=rows();
+  // 資料日期、完工期限所在的那一旬，在右側畫一條粗線
+  const sdCol=S.show.today!==false?xs.findIndex(x=>M.sd>=x.s&&M.sd<x.e):-1,dlCol=M.deadline!=null?xs.findIndex(x=>M.deadline>=x.s&&M.deadline<x.e):-1;
+  const vline=j=>j===dlCol?{style:"medium",color:{argb:A(P.crit)}}:j===sdCol?{style:"mediumDashed",color:{argb:A(P.today)}}:null;
   Rw.forEach((r,k)=>{const R=5+k,t=r.root?null:S.tasks[r.i],crit=S.show.crit&&r.crit,ph=PHASE[(r.phase||0)%PHASE.length];
     const col=r.summary?(mode==="phase"&&!r.root?ph[1]:r.root&&S.show.crit&&mode==="crit"?P.crit:P.summary):(mode==="phase"?ph[0]:mode==="crit"&&crit?P.crit:P.bar);
-    const v=[r.root?0:r.i+1,r.name,r.dur,+num(r.w),r.amt?Math.round(r.amt):null,D(r.es),D(Math.max(r.es,r.ef-1)),t&&!r.summary?predText(t):"",+num(r.pct,1),r.float==null?null:r.float];
-    v.forEach((x,i)=>{const c=ws.getCell(R,i+1);c.value=x;c.border=bd;c.font=ft({bold:!!r.summary,color:i===9&&r.crit?{argb:A(P.crit)}:undefined});
-      c.alignment=i===1?{vertical:"middle",indent:Math.max(0,r.level+1)}:{horizontal:i===0||i===5||i===6||i===7?"center":"right",vertical:"middle"};
-      if(i===3)c.numFmt="0.00";if(i===4)c.numFmt="#,##0";if(i===5||i===6)c.numFmt="yyyy/m/d";if(r.root)c.fill=fill(P.head)});
-    xs.forEach((x,j)=>{const c=ws.getCell(R,NC+1+j);c.border={top:thin,bottom:thin,left:x.j===0?thin:undefined,right:x.j===2?thin:undefined};
+    defs.forEach((d,i)=>{const c=ws.getCell(R,i+1);c.value=d.get(r,t);c.border=bd;c.font=ft({bold:!!r.summary,color:d.crit&&r.crit?{argb:A(P.crit)}:undefined});
+      c.alignment=d.name?{vertical:"middle",indent:Math.max(0,r.level+1)}:{horizontal:d.al||"right",vertical:"middle"};
+      if(d.fmt)c.numFmt=d.fmt;if(r.root)c.fill=fill(P.head)});
+    xs.forEach((x,j)=>{const c=ws.getCell(R,NC+1+j);c.border={top:thin,bottom:thin,left:x.j===0?thin:undefined,right:vline(j)||(x.j===2?thin:undefined)};
       if(r.es<x.e&&Math.max(r.ef,r.es+1)>x.s)c.fill=fill(col)})});
   const fr=5+Rw.length;let prevC=0;
   [["單月預定進度 %",P.ink],["累計預定進度 %",P.plan],["累計實際進度 %",P.actual]].forEach((f,k)=>{ws.mergeCells(fr+k,1,fr+k,NC);Object.assign(ws.getCell(fr+k,1),{value:f[0],font:ft({bold:true,color:{argb:A(f[1])}}),alignment:{horizontal:"right",vertical:"middle"},fill:fill(P.head),border:bd})});

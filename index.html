@@ -1419,40 +1419,57 @@ async function buildXlsx(){await loadLib("lib/exceljs.min.js",()=>!!window.Excel
   const thin={style:"thin",color:{argb:"FFB7C1CC"}},bd={top:thin,left:thin,bottom:thin,right:thin},fill=h=>({type:"pattern",pattern:"solid",fgColor:{argb:A(h)}});
   const FONT="Microsoft JhengHei",ft=o=>Object.assign({name:FONT,size:10},o||{}),ctr={horizontal:"center",vertical:"middle"};
   wb.creator="工程進度表";wb.created=new Date();
-  /* 0. 進度表圖：和網頁、PDF 完全相同的畫面（含進度曲線、關聯線、期限線），以圖片放在第一張工作表 */
-  try{const e=exportSvg(),cv=await chartCanvas(2),w0=wb.addWorksheet("進度表圖",{views:[{showGridLines:false}],pageSetup:{orientation:"landscape",paperSize:8,fitToPage:true,fitToWidth:1,fitToHeight:1}});
-    const id=wb.addImage({base64:cv.toDataURL("image/png"),extension:"png"});w0.addImage(id,{tl:{col:0,row:0},ext:{width:e.W,height:e.H}})}catch(err){}
-  /* 1. 預定進度表：工項表＋以旬為單位的甘特圖（可在 Excel 裡編修；顯示的欄位跟網頁上勾選的一致） */
-  const ws=wb.addWorksheet("預定進度表",{views:[{state:"frozen",xSplit:2,ySplit:4}],pageSetup:{orientation:"landscape",paperSize:8,fitToPage:true,fitToWidth:1,fitToHeight:0}});
-  const cv0=S.cols||defCols(),xs=[];
+  /* 1. 預定進度表：工項表＋甘特圖。時間軸的分層和網頁目前的設定相同（月／旬／週／日），進度曲線用 Excel 圖表疊在上面 */
+  const ws=wb.addWorksheet("預定進度表",{views:[{state:"frozen",xSplit:2,ySplit:5}],pageSetup:{orientation:"landscape",paperSize:8,fitToPage:true,fitToWidth:1,fitToHeight:0}});
+  const cv0=S.cols||defCols(),unit=S.unit||"month",WKC="日一二三四五六",xs=[];
   const defs=[{h:"項次",w:6,al:"center",get:r=>r.root?0:r.i+1},{h:"工項",w:42,name:1,get:r=>r.name},
     {k:"dur",h:"工期(天)",w:9,get:r=>r.dur},{k:"weight",h:"權重%",w:9,fmt:"0.00",get:r=>+num(r.w)},{k:"amount",h:"金額",w:16,fmt:"#,##0",get:r=>r.amt?Math.round(r.amt):null},
     {k:"start",h:"開始日期",w:14,al:"center",fmt:"yyyy/m/d",get:r=>D(r.es)},{k:"end",h:"完成日期",w:14,al:"center",fmt:"yyyy/m/d",get:r=>D(Math.max(r.es,r.ef-1))},
     {k:"pred",h:"前置",w:12,al:"center",get:(r,t)=>{const p=t&&!r.summary?predText(t):"";return /^\d+$/.test(p)?+p:p}},
     {k:"pct",h:"完成%",w:8,get:r=>+num(r.pct,1)},{k:"float",h:"浮時",w:7,crit:1,get:r=>r.float==null?null:r.float}].filter(d=>!d.k||cv0[d.k]),NC=defs.length;
-  for(const m of M.months)[[m.s,m.s+10],[m.s+10,m.s+20],[m.s+20,m.e]].forEach((r,j)=>xs.push({s:r[0],e:r[1],m,j}));
-  ws.columns=[...defs.map(d=>({width:d.w})),...xs.map(()=>({width:2.7}))];const LAST=NC+xs.length;
+  // 時間軸的欄：月與旬都以旬為一欄，週以週為一欄，日以日為一欄；k1～k3 是表頭三層的分組鍵與文字
+  const ymd=d=>{const x=new Date(d*DAY);return [x.getUTCFullYear(),x.getUTCMonth(),x.getUTCDate()]};
+  if(unit==="week"){let d=M.t0;while(d<M.t1){const n=((8-(d+4)%7)%7)||7,e=Math.min(d+n,M.t1),[y,m]=ymd(d);xs.push({s:d,e,k:[[y,y+"年"],[y+"-"+m,(m+1)+"月"],[d,fmtS(d)]],mk:y*12+m});d=e}}
+  else if(unit==="day"){for(let d=M.t0;d<M.t1;d++){const [y,m,dd]=ymd(d),w=(d+4)%7;xs.push({s:d,e:d+1,sun:w===0,k:[[y+"-"+m,y+"年"+(m+1)+"月"],[d+"w",WKC[w]],[d,dd]],mk:y*12+m})}}
+  else for(const m of M.months)[[m.s,m.s+10,"上"],[m.s+10,m.s+20,"中"],[m.s+20,m.e,"下"]].forEach(r=>xs.push({s:r[0],e:r[1],
+      k:unit==="xun"?[[m.y,m.y+"年"],[m.y+"-"+m.m,(m.m+1)+"月"],[r[0],r[2]]]:[[m.y,m.y+"年"],[m.y+"h"+(m.m<6?0:1),m.y+"年"+(m.m<6?"上":"下")+"半年"],[m.y+"-"+m.m,(m.m+1)+"月"]],mk:m.y*12+m.m}));
+  const NX=xs.length,LAST=NC+NX,H0=5,R0=H0+1;   // 表頭佔第 3～5 列，資料從第 6 列開始
+  ws.columns=[...defs.map(d=>({width:d.w})),...xs.map(()=>({width:unit==="week"?5:unit==="day"?2.9:unit==="xun"?3.4:2.7}))];
   ws.mergeCells(1,1,1,LAST);Object.assign(ws.getCell(1,1),{value:S.name+" 預定進度表",font:ft({size:14,bold:true}),alignment:ctr});ws.getRow(1).height=26;
   ws.mergeCells(2,1,2,LAST);Object.assign(ws.getCell(2,1),{value:"資料日期 "+fmt(M.sd)+"　開工 "+fmt(M.ps)+"　預定完工 "+fmt(M.pe-1)+"　總工期 "+M.durTotal+" 天"+(M.cal.on?"（依工期管理表，扣除不計工期日）":"（日曆天）")+(M.deadline!=null?"　完工期限 "+fmt(M.deadline):"")+[["主辦機關",(S.sheet||{}).agency],["監造單位",(S.sheet||{}).supervisor],["承攬廠商",(S.sheet||{}).contractor]].filter(x=>x[1]).map(x=>"　"+x[0]+"："+x[1]).join("")+"　（綠線：資料日期"+(M.deadline!=null?"；紅線：完工期限":"")+"）",font:ft({color:{argb:A(P.muted)}})});
-  defs.forEach((d,i)=>{ws.mergeCells(3,i+1,4,i+1);Object.assign(ws.getCell(3,i+1),{value:d.h,font:ft({bold:true}),alignment:Object.assign({wrapText:true},ctr),fill:fill(P.head),border:bd})});
-  M.months.forEach((m,i)=>{const c=NC+1+i*3;ws.mergeCells(3,c,3,c+2);Object.assign(ws.getCell(3,c),{value:m.y+"/"+(m.m+1),font:ft({bold:true,size:9}),alignment:ctr,fill:fill(P.head),border:bd});
-    ["上","中","下"].forEach((t,j)=>Object.assign(ws.getCell(4,c+j),{value:t,font:ft({size:8,color:{argb:A(P.muted)}}),alignment:ctr,fill:fill(P.head),border:bd}))});
+  defs.forEach((d,i)=>{ws.mergeCells(3,i+1,H0,i+1);Object.assign(ws.getCell(3,i+1),{value:d.h,font:ft({bold:true}),alignment:Object.assign({wrapText:true},ctr),fill:fill(P.head),border:bd})});
+  for(let tier=0;tier<3;tier++){let j=0;while(j<NX){let e=j;while(e+1<NX&&xs[e+1].k[tier][0]===xs[j].k[tier][0])e++;
+      if(e>j)ws.mergeCells(3+tier,NC+1+j,3+tier,NC+1+e);
+      Object.assign(ws.getCell(3+tier,NC+1+j),{value:xs[j].k[tier][1],font:ft({bold:tier===0,size:tier===2&&e===j?8:9,color:xs[j].sun&&tier>0?{argb:A(P.crit)}:undefined}),alignment:ctr,fill:fill(P.head)});
+      for(let q=j;q<=e;q++)ws.getCell(3+tier,NC+1+q).border=bd;j=e+1}}
   const mode=S.barMode||"crit",Rw=rows();
-  // 資料日期、完工期限所在的那一旬，在右側畫一條粗線
+  // 資料日期、完工期限所在的那一欄，在右側畫一條粗線
   const sdCol=S.show.today!==false?xs.findIndex(x=>M.sd>=x.s&&M.sd<x.e):-1,dlCol=M.deadline!=null?xs.findIndex(x=>M.deadline>=x.s&&M.deadline<x.e):-1;
   const vline=j=>j===dlCol?{style:"medium",color:{argb:A(P.crit)}}:j===sdCol?{style:"mediumDashed",color:{argb:A(P.today)}}:null;
-  Rw.forEach((r,k)=>{const R=5+k,t=r.root?null:S.tasks[r.i],crit=S.show.crit&&r.crit,ph=PHASE[(r.phase||0)%PHASE.length];
+  const mEnd=j=>j===NX-1||xs[j+1].mk!==xs[j].mk;
+  Rw.forEach((r,k)=>{const R=R0+k,t=r.root?null:S.tasks[r.i],crit=S.show.crit&&r.crit,ph=PHASE[(r.phase||0)%PHASE.length];
     const col=r.summary?(mode==="phase"&&!r.root?ph[1]:r.root&&S.show.crit&&mode==="crit"?P.crit:P.summary):(mode==="phase"?ph[0]:mode==="crit"&&crit?P.crit:P.bar);
     defs.forEach((d,i)=>{const c=ws.getCell(R,i+1);c.value=d.get(r,t);c.border=bd;c.font=ft({bold:!!r.summary,color:d.crit&&r.crit?{argb:A(P.crit)}:undefined});
       c.alignment=d.name?{vertical:"middle",indent:Math.max(0,r.level+1)}:{horizontal:d.al||"right",vertical:"middle"};
       if(d.fmt)c.numFmt=d.fmt;if(r.root)c.fill=fill(P.head)});
-    xs.forEach((x,j)=>{const c=ws.getCell(R,NC+1+j);c.border={top:thin,bottom:thin,left:x.j===0?thin:undefined,right:vline(j)||(x.j===2?thin:undefined)};
-      if(r.es<x.e&&Math.max(r.ef,r.es+1)>x.s)c.fill=fill(col)})});
-  const fr=5+Rw.length;let prevC=0;
+    xs.forEach((x,j)=>{const c=ws.getCell(R,NC+1+j);c.border={top:thin,bottom:thin,right:vline(j)||(mEnd(j)?thin:undefined)};
+      if(r.es<x.e&&Math.max(r.ef,r.es+1)>x.s)c.fill=fill(col);else if(x.sun&&M.cal.sun)c.fill=fill("#eef1f4")})});
+  const fr=R0+Rw.length;let prevC=0;
   [["單月預定進度 %",P.ink],["累計預定進度 %",P.plan],["累計實際進度 %",P.actual]].forEach((f,k)=>{ws.mergeCells(fr+k,1,fr+k,NC);Object.assign(ws.getCell(fr+k,1),{value:f[0],font:ft({bold:true,color:{argb:A(f[1])}}),alignment:{horizontal:"right",vertical:"middle"},fill:fill(P.head),border:bd})});
   const mrows=M.months.map(m=>{const cum=plannedAt(M,m.e-1),mon=cum-prevC;prevC=cum;
     const a=M.recs.length&&m.s<=M.recs[M.recs.length-1].d&&m.e-1>=M.recs[0].d?actualAt(M,m.e-1):null;return {m,mon:+num(mon),cum:+num(cum),a:a==null?null:+num(a)}});
-  mrows.forEach((x,i)=>{const c=NC+1+i*3;[x.mon,x.cum,x.a].forEach((val,k)=>{ws.mergeCells(fr+k,c,fr+k,c+2);Object.assign(ws.getCell(fr+k,c),{value:val,numFmt:"0.00",font:ft({size:8,color:{argb:A([P.muted,P.plan,P.actual][k])}}),alignment:ctr,border:bd})})});
+  {let j=0;while(j<NX){let e=j;while(e+1<NX&&xs[e+1].mk===xs[j].mk)e++;const x=mrows.find(q=>q.m.y*12+q.m.m===xs[j].mk);
+      [x&&x.mon,x&&x.cum,x&&x.a].forEach((val,k)=>{if(e>j)ws.mergeCells(fr+k,NC+1+j,fr+k,NC+1+e);Object.assign(ws.getCell(fr+k,NC+1+j),{value:val==null?null:val,numFmt:"0.00",font:ft({size:8,color:{argb:A([P.muted,P.plan,P.actual][k])}}),alignment:ctr});for(let q=j;q<=e;q++)ws.getCell(fr+k,NC+1+q).border=bd});j=e+1}}
+  /* 曲線資料：給疊在甘特圖上的 Excel 折線圖用。橫軸是「第幾欄」，所以曲線的位置會和上面的時間軸對齊 */
+  const pos=d=>{if(d>=M.t1)return NX;if(d<=M.t0)return 0;let lo=0,hi=NX-1;while(lo<hi){const m=(lo+hi+1)>>1;if(xs[m].s<=d)lo=m;else hi=m-1}return lo+(d-xs[lo].s)/(xs[lo].e-xs[lo].s)};
+  const ptsP=[],ptsA=[];
+  if(M.W){ptsP.push([pos(M.ps),M.ps,0]);const step=Math.max(1,Math.ceil(NX/400));for(let j=0;j<NX;j+=step){const e=xs[Math.min(NX-1,j+step-1)].e;if(e>M.ps&&e<M.pe)ptsP.push([pos(e),e-1,+num(plannedAt(M,e-1),3)])}ptsP.push([pos(M.pe),M.pe-1,100]);
+    if(M.recs.length&&M.recs[0].d>=M.ps&&M.recs[0].p>0)ptsA.push([pos(M.ps),M.ps,0]);for(const r of M.recs)ptsA.push([pos(r.d+1),r.d,r.p])}
+  const wc=wb.addWorksheet("曲線資料");wc.columns=[{width:10},{width:13},{width:13},{width:3},{width:10},{width:13},{width:13}];
+  ["位置","日期","累計預定%","","位置","日期","累計實際%"].forEach((h,i)=>{if(h)Object.assign(wc.getCell(1,i+1),{value:h,font:ft({bold:true}),alignment:ctr,fill:fill(P.head),border:bd})});
+  ptsP.forEach((q,i)=>{[+q[0].toFixed(4),D(q[1]),q[2]].forEach((v,j)=>{const c=wc.getCell(i+2,j+1);c.value=v;c.font=ft();if(j===1)c.numFmt="yyyy/m/d"})});
+  ptsA.forEach((q,i)=>{[+q[0].toFixed(4),D(q[1]),q[2]].forEach((v,j)=>{const c=wc.getCell(i+2,j+5);c.value=v;c.font=ft();if(j===1)c.numFmt="yyyy/m/d"})});
+  wc.getCell(1,9).value="這張表是「預定進度表」上進度曲線的資料來源，請勿刪除。";wc.getCell(1,9).font=ft({color:{argb:A(P.muted)}});
   /* 2. 每月進度 */
   const w2=wb.addWorksheet("每月進度");w2.columns=[{width:12},{width:14},{width:14},{width:14},{width:12}];
   ["月份","單月預定%","累計預定%","累計實際%","差異%"].forEach((h,i)=>Object.assign(w2.getCell(1,i+1),{value:h,font:ft({bold:true}),alignment:ctr,fill:fill(P.head),border:bd}));
@@ -1474,7 +1491,38 @@ async function buildXlsx(){await loadLib("lib/exceljs.min.js",()=>!!window.Excel
   const w4=wb.addWorksheet("實際進度紀錄");w4.columns=[{width:13},{width:14},{width:14},{width:12}];
   ["日期","累計實際%","當日預定%","差異%"].forEach((h,i)=>Object.assign(w4.getCell(1,i+1),{value:h,font:ft({bold:true}),alignment:ctr,fill:fill(P.head),border:bd}));
   M.recs.forEach((r,i)=>{const R=i+2,pl=+num(plannedAt(M,r.d));[D(r.d),r.p,pl,{formula:"B"+R+"-C"+R,result:+num(r.p-pl)}].forEach((val,j)=>{const c=w4.getCell(R,j+1);c.value=val;c.border=bd;c.font=ft();c.numFmt=j?"0.00":"yyyy/m/d";c.alignment={horizontal:j?"right":"center"}})});
-  return await wb.xlsx.writeBuffer()}
+  const buf=await wb.xlsx.writeBuffer();
+  // 用 Excel 原生圖表畫進度曲線：一張疊在甘特圖上（透明、無座標軸，位置對齊時間軸），一張放在「每月進度」
+  try{await loadLib("lib/jszip.min.js",()=>!!window.JSZip);const zip=await window.JSZip.loadAsync(buf),charts=[];
+    const C='xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+    const ln=(hex,w)=>`<c:spPr><a:ln w="${w}" cap="rnd"><a:solidFill><a:srgbClr val="${hex.replace("#","").toUpperCase()}"/></a:solidFill><a:round/></a:ln></c:spPr>`;
+    const mk=hex=>`<c:marker><c:symbol val="circle"/><c:size val="4"/><c:spPr><a:solidFill><a:srgbClr val="${hex.replace("#","").toUpperCase()}"/></a:solidFill><a:ln><a:noFill/></a:ln></c:spPr></c:marker>`;
+    const none='<c:spPr><a:noFill/><a:ln><a:noFill/></a:ln></c:spPr>';
+    if(S.show.curve&&ptsP.length>1){
+      const ser=(i,name,xr,yr,hex,marker)=>`<c:ser><c:idx val="${i}"/><c:order val="${i}"/><c:tx><c:strRef><c:f>'曲線資料'!${name}</c:f></c:strRef></c:tx>${ln(hex,22225)}${marker?mk(hex):'<c:marker><c:symbol val="none"/></c:marker>'}<c:xVal><c:numRef><c:f>'曲線資料'!${xr}</c:f></c:numRef></c:xVal><c:yVal><c:numRef><c:f>'曲線資料'!${yr}</c:f></c:numRef></c:yVal><c:smooth val="0"/></c:ser>`;
+      const ax=(id,cross,p,mx)=>`<c:valAx><c:axId val="${id}"/><c:scaling><c:orientation val="minMax"/><c:max val="${mx}"/><c:min val="0"/></c:scaling><c:delete val="1"/><c:axPos val="${p}"/><c:numFmt formatCode="General" sourceLinked="0"/><c:majorTickMark val="none"/><c:minorTickMark val="none"/><c:tickLblPos val="none"/><c:crossAx val="${cross}"/><c:crosses val="autoZero"/><c:crossBetween val="midCat"/></c:valAx>`;
+      charts.push({sheet:ws.id,name:"進度曲線",from:[NC,R0-1],to:[NC+NX,R0-1+Rw.length],
+        xml:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><c:chartSpace ${C}><c:roundedCorners val="0"/><c:chart><c:autoTitleDeleted val="1"/><c:plotArea><c:layout><c:manualLayout><c:layoutTarget val="inner"/><c:xMode val="edge"/><c:yMode val="edge"/><c:x val="0"/><c:y val="0"/><c:w val="1"/><c:h val="1"/></c:manualLayout></c:layout><c:scatterChart><c:scatterStyle val="lineMarker"/><c:varyColors val="0"/>${ser(0,"$C$1","$A$2:$A$"+(ptsP.length+1),"$C$2:$C$"+(ptsP.length+1),P.plan,false)}${ptsA.length?ser(1,"$G$1","$E$2:$E$"+(ptsA.length+1),"$G$2:$G$"+(ptsA.length+1),P.actual,true):""}<c:axId val="50010001"/><c:axId val="50010002"/></c:scatterChart>${ax(50010001,50010002,"b",NX)}${ax(50010002,50010001,"l",100)}${none}</c:plotArea><c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/></c:chart>${none}</c:chartSpace>`})}
+    if(mrows.length>1){const n=mrows.length+1,
+      ser=(i,col,hex,marker)=>`<c:ser><c:idx val="${i}"/><c:order val="${i}"/><c:tx><c:strRef><c:f>'每月進度'!$${col}$1</c:f></c:strRef></c:tx>${ln(hex,25400)}${marker?mk(hex):'<c:marker><c:symbol val="none"/></c:marker>'}<c:cat><c:strRef><c:f>'每月進度'!$A$2:$A$${n}</c:f></c:strRef></c:cat><c:val><c:numRef><c:f>'每月進度'!$${col}$2:$${col}$${n}</c:f></c:numRef></c:val><c:smooth val="0"/></c:ser>`;
+      charts.push({sheet:w2.id,name:"預定與實際進度曲線",from:[6,1],to:[18,24],
+        xml:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><c:chartSpace ${C}><c:roundedCorners val="0"/><c:chart><c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang="zh-TW" sz="1200" b="1"/><a:t>預定與實際進度曲線</a:t></a:r></a:p></c:rich></c:tx><c:overlay val="0"/></c:title><c:autoTitleDeleted val="0"/><c:plotArea><c:layout/><c:lineChart><c:grouping val="standard"/><c:varyColors val="0"/>${ser(0,"C",P.plan,false)}${ser(1,"D",P.actual,true)}<c:marker val="1"/><c:axId val="50020001"/><c:axId val="50020002"/></c:lineChart><c:catAx><c:axId val="50020001"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="b"/><c:numFmt formatCode="General" sourceLinked="0"/><c:majorTickMark val="out"/><c:minorTickMark val="none"/><c:tickLblPos val="nextTo"/><c:crossAx val="50020002"/><c:crosses val="autoZero"/><c:auto val="1"/><c:lblAlgn val="ctr"/><c:lblOffset val="100"/><c:noMultiLvlLbl val="0"/></c:catAx><c:valAx><c:axId val="50020002"/><c:scaling><c:orientation val="minMax"/><c:max val="100"/><c:min val="0"/></c:scaling><c:delete val="0"/><c:axPos val="l"/><c:majorGridlines/><c:numFmt formatCode="0&quot;%&quot;" sourceLinked="0"/><c:majorTickMark val="out"/><c:minorTickMark val="none"/><c:tickLblPos val="nextTo"/><c:crossAx val="50020001"/><c:crosses val="autoZero"/><c:crossBetween val="between"/></c:valAx></c:plotArea><c:legend><c:legendPos val="b"/><c:overlay val="0"/></c:legend><c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/></c:chart></c:chartSpace>`})}
+    if(!charts.length)return buf;
+    let ct=await zip.file("[Content_Types].xml").async("string"),add="";
+    for(let i=0;i<charts.length;i++){const ch=charts[i],k=i+1,sp="xl/worksheets/sheet"+ch.sheet+".xml",rp="xl/worksheets/_rels/sheet"+ch.sheet+".xml.rels",sf=zip.file(sp);if(!sf)continue;
+      let sx=await sf.async("string");if(sx.indexOf("<drawing ")>=0)continue;
+      if(sx.indexOf("xmlns:r=")<0)sx=sx.replace("<worksheet ",'<worksheet xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" ');
+      // <drawing> 要放在 pageSetup／headerFooter 之後、tableParts／extLst 之前
+      const tag='<drawing r:id="rIdGc'+k+'"/>',m=/<(legacyDrawing|tableParts|extLst)[ >\/]/.exec(sx);sx=m?sx.slice(0,m.index)+tag+sx.slice(m.index):sx.replace("</worksheet>",tag+"</worksheet>");zip.file(sp,sx);
+      const rel='<Relationship Id="rIdGc'+k+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawingGc'+k+'.xml"/>',rf=zip.file(rp);
+      zip.file(rp,rf?(await rf.async("string")).replace("</Relationships>",rel+"</Relationships>"):'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+rel+"</Relationships>");
+      zip.file("xl/drawings/drawingGc"+k+".xml",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><xdr:twoCellAnchor editAs="twoCell"><xdr:from><xdr:col>${ch.from[0]}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>${ch.from[1]}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:to><xdr:col>${ch.to[0]}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>${ch.to[1]}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to><xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="${k+1}" name="${ch.name}"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:id="rId1"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:twoCellAnchor></xdr:wsDr>`);
+      zip.file("xl/drawings/_rels/drawingGc"+k+".xml.rels",'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="../charts/chartGc'+k+'.xml"/></Relationships>');
+      zip.file("xl/charts/chartGc"+k+".xml",ch.xml);
+      add+='<Override PartName="/xl/drawings/drawingGc'+k+'.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/><Override PartName="/xl/charts/chartGc'+k+'.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/>'}
+    zip.file("[Content_Types].xml",ct.replace("</Types>",add+"</Types>"));
+    return await zip.generateAsync({type:"arraybuffer",compression:"DEFLATE"})}
+  catch(err){return buf}}
 $("bXlsx").onclick=async()=>{toast("Excel 產生中…");
   try{const buf=await buildXlsx();saveFile(safeName()+"_進度表.xlsx",new Blob([buf]),()=>{const txt=csvText();textFallback(txt.slice(1),"這個畫面無法直接下載 Excel。請全選複製下方內容，貼到記事本存成 .csv 檔後用 Excel 開啟。")})}
   catch(e){toast("Excel 產生失敗，請再試一次")}};

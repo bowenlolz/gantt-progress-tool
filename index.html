@@ -786,7 +786,7 @@ function render(){
       h+=`<div class="x r"><span class="ro">${c.dur}</span></div><div class="x r"><span class="ro">${num(c.wDisp)}</span></div><div class="x r"><span class="ro">${c.amt?money(c.amt):""}</span></div><div class="x"><span class="ro">${fmt(c.es)}</span></div><div class="x"><span class="ro">${fmt(Math.max(c.es,c.ef-1))}</span></div><div class="x"></div><div class="x r"><span class="ro">${num(c.pct,0)}</span></div><div class="x"></div>`;
     }else{
       h+=`<div class="x"><input id="f-${id}-dur" data-f="dur" type="number" min="0" step="1" value="${t.dur}" aria-label="工期"></div>`;
-      h+=byAmt?`<div class="x r"><span class="ro" title="依金額自動換算">${num(c.wDisp)}</span></div>`:`<div class="x"><input id="f-${id}-weight" data-f="weight" type="number" min="0" step="0.01" value="${+num(t.weight,4)}" aria-label="權重"></div>`;
+      h+=`<div class="x"><input id="f-${id}-weight" data-f="weight" type="text" inputmode="decimal" autocomplete="off" style="text-align:right${byAmt?";color:var(--muted);font-style:italic":""}" title="${byAmt?"依金額自動換算（實際值 "+(+num(t.weight,4))+"）；直接輸入數字會改成自行填寫權重":"實際值 "+(+num(t.weight,6))+"，顯示到小數兩位"}" value="${num(byAmt?c.wDisp:t.weight)}" aria-label="權重"></div>`;
       h+=`<div class="x"><input id="f-${id}-amount" data-f="amount" type="text" inputmode="numeric" autocomplete="off" style="text-align:right${c.amtAuto?";color:var(--muted);font-style:italic":""}" title="${c.amtAuto?"由大項金額依工期比例分配；直接輸入可改成固定金額":""}" value="${t.amount?money(t.amount):""}" aria-label="金額"></div>`;
       h+=`<div class="x"><input id="f-${id}-start" data-f="start" type="text" inputmode="decimal" autocomplete="off" value="${fmt(c.es)}" aria-label="開始日期"></div>`;
       h+=`<div class="x"><input id="f-${id}-end" data-f="end" type="text" inputmode="decimal" autocomplete="off" title="Enter：重算工期；Shift+Enter：工期不變，回推開始日" value="${fmt(Math.max(c.es,c.ef-1))}" aria-label="完成日期"></div>`;
@@ -871,7 +871,11 @@ function applyEdit(id,f,val,autoOverride){const i=ix(id);if(i<0)return;const t=T
   mutate(()=>{
     if(f==="name"){if(t.name===val)return false;t.name=val}
     else if(f==="amount"){const v=val.trim()===""?0:Number(val.replace(/[,，\s$]/g,""));if(!(v>=0)){toast("金額請填數字，例如 1,250,000");return}t.amount=v;t.amtIn=v>0?v:undefined;S.wManual=false}
-    else if(f==="weight"){const v=+val;if(!(v>=0)){toast("權重請填 0 以上的數字");return}t.weight=v}
+    else if(f==="weight"){const v=val.trim()===""?0:Number(val.replace(/[,，%\s]/g,""));if(!(v>=0)){toast("權重請填 0 以上的數字");return}
+      if(M.byAmt){if(Math.abs(v-c.wDisp)<0.005)return false;   // 沒有真的改數字就不動
+        S.wManual=true;toast("已改成自行填寫權重：各項先保留剛才由金額算出的數值，金額仍留著但不再用來換算。要恢復由金額計算，到「權重計算」按套用即可")}
+      else if(Math.abs(v-t.weight)<0.005&&num(v)===num(t.weight))return false;
+      t.weight=v}
     else if(f==="pct"){const v=+val;if(!(v>=0&&v<=100)){toast("完成% 請填 0 到 100");return}t.pct=v}
     else if(f==="dur"||f==="start"||f==="end"){
       if(f!=="dur"){const iso=parseDate(val,f==="start"?c.es:c.ef-1);if(!iso){toast("看不懂這個日期，請用 2026/4/30 的寫法（也可以打民國 115/4/30、只打 4/30，或純數字 20260430）");return}val=iso}

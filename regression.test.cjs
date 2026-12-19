@@ -7,9 +7,9 @@ const cut = (a,b) => html.slice(html.indexOf(a), html.indexOf(b));
 const js = cut('<script>','</script>').slice(8);
 new Function(js); // syntax check
 const core = cut('let HH=54;', 'function predText');
-const validation = cut('function validateImport(o)', 'function parseMspXml');
+const validation = cut('let importWarn=[];', 'function parseMspXml');
 const csv = cut('function parseCsvRows', '$("fOpen").addEventListener');
-const p = new Function(core + validation + csv + '\nreturn {sample,blank,sanitize,compute,plannedAt,d2n,fmt,validateImport,parseCsvTasks,makeBaseline,set: st=>{S=st;M=compute(S)}};')();
+const p = new Function(core + validation + csv + '\nreturn {sample,blank,sanitize,compute,plannedAt,d2n,fmt,validateImport,parseCsvTasks,makeBaseline,warns:()=>importWarn,set: st=>{S=st;M=compute(S)}};')();
 const sample = p.compute(p.sample());
 assert.equal(p.fmt(sample.ps),'2026/3/2');
 assert.equal(p.fmt(sample.pe-1),'2027/8/27');
@@ -45,8 +45,14 @@ assert.ok(Number.isNaN(p.d2n('2026-02-31')));
 assert.ok(Number.isNaN(p.d2n('2027-02-29')));
 assert.ok(Number.isFinite(p.d2n('2028-02-29')));
 const bad=p.blank();bad.tasks[0].start='2026-02-31';
-assert.throws(()=>p.validateImport(bad),/日期無效/);
-assert.throws(()=>p.parseCsvTasks('工項,開始日期,完成日期\n測試,2026/2/31,2026/3/2','test.csv'),/日期無效/);
+// 月曆上不存在的日期：改成當月最後一天並留下提醒；看不懂的日期仍拒絕
+assert.equal(p.validateImport(bad).tasks[0].start,'2026-02-28');
+assert.equal(p.warns().length,1);assert.match(p.warns()[0],/2026-02-31 不存在，已改為 2026\/2\/28/);
+const csvFix=p.parseCsvTasks('工項,開始日期,完成日期\n測試,2026/2/20,2026/2/31','test.csv');
+assert.equal(csvFix.tasks[0].dur,9);assert.equal(p.warns().length,2);
+const garbage=p.blank();garbage.tasks[0].start='abc';
+assert.throws(()=>p.validateImport(garbage),/日期無效/);
+assert.throws(()=>p.parseCsvTasks('工項,開始日期,完成日期\n測試,2026/13/5,2026/3/2','test.csv'),/日期無效/);
 const duplicate=p.blank();duplicate.tasks.push({...duplicate.tasks[0]});
 assert.throws(()=>p.validateImport(duplicate),/ID 重複/);
 const cycle=p.blank();cycle.tasks[0].preds=[{id:2,type:'FS',lag:0}];cycle.tasks.push({...cycle.tasks[0],id:2,preds:[{id:1,type:'FS',lag:0}]});

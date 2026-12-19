@@ -824,8 +824,11 @@ function compute(st){
       c.olf=lf;c.ols=cal.free?(cd?lf-dur:cal.back(lf,dur,tl)):(cd&&!cal.real?cal.ord(cal.day(lf)-dur):lf-L);
       c.float=cal.free?(cd?lf-c.oef:cal.cnt(lf)-cal.cnt(c.oef)):lf-c.oef;c.crit=c.float<=0;c.w=T[i].weight;c.pct=T[i].pct;c.dur=dur;c.calDay=cd;
       c.es=cal.day(c.oes);c.ef=cd?(c.es+dur):(cal.real?c.oef:(dur>0?cal.day(c.oef-1)+1:c.es));
+      // 接在前置「完成」之後的 0 天里程碑：時間點是前置完成當天收工時，日期顯示為那一天（不是隔天）；後續工項的排程不受影響
+      {const cn=T[i].con;c.msEnd=dur===0&&!(cn&&(cn.type==="MSO"||cn.type==="SNET"&&cal.ord(d2n(cn.date))>=c.oes))&&c.links.some(l=>l.driving&&(l.type==="FS"||l.type==="FF"));
+        if(c.msEnd){c.es=cal.real?c.oes-1:cal.day(c.oes-1);c.ef=c.es}}
       // 最晚開始／完成（實際日期）與自由浮時（延後幾天不會動到任何後續工項）
-      c.ls=cal.day(c.ols);c.lf=cd?(c.ls+dur):(cal.real?c.olf:(dur>0?cal.day(c.olf-1)+1:c.ls));
+      c.ls=c.msEnd?(cal.real?c.ols-1:cal.day(c.ols-1)):cal.day(c.ols);c.lf=cd?(c.ls+dur):(cal.real?c.olf:(dur>0?cal.day(c.olf-1)+1:c.ls));
       {let ff=Infinity;for(const sc of c.succ){const x=C[sc.to];for(const l of x.links)if(l.from===i&&l.v!=null){const g=cal.free&&!T[sc.to].calDay?cal.cnt(x.oes)-cal.cnt(l.v):x.oes-l.v;if(g<ff)ff=g}}
         c.ff=Math.max(0,ff===Infinity?c.float:Math.min(ff,c.float))}
       {const cn=T[i].con,cnD=cn?d2n(cn.date):NaN;c.conLate=cn&&!isNaN(cnD)&&(cn.type==="FNLT"||cn.type==="MFO")?Math.max(0,Math.max(c.es,c.ef-1)-cnD):0}
@@ -1283,7 +1286,7 @@ function applyEdit(id,f,val,autoOverride){const i=ix(id);if(i<0)return;const t=T
       const setStart=no=>{if(!t.preds.length&&cal.day(no)<cs){toast("這樣開始日期會早於工程開始日期 "+fmt(cs)+"，請先到工期管理表調整");return false}
         if(cd&&cal.free){if(t.preds.length){const g=no-c.es;t.preds.forEach(p=>p.lag+=g)}else t.start=n2d(no);t.lead=0;return true}
         if(cal.free){if(t.preds.length){const g=cal.cnt(no)-cal.cnt(c.es);t.preds.forEach(p=>p.lag+=g);t.lead=cal.cday(cal.cnt(no))-no}else{t.start=n2d(no);t.lead=0}return true}
-        if(t.preds.length)t.preds.forEach(p=>p.lag+=no-c.oes);else t.start=n2d(cal.day(no));return true};
+        if(t.preds.length)t.preds.forEach(p=>p.lag+=no-(c.msEnd?c.oes-1:c.oes));else t.start=n2d(cal.day(no));return true};
       if(cd){ // 個別工項設為「日曆天」：連續日曆天計算，不扣不計工期日
         if(f==="dur"){const v=Math.round(+val);if(val===""||!(v>=0)){toast("工期請填 0 以上的整數");return}
           if(auto==="start"){const ns=c.ef-v;if(!setStart(cal.real?ns:cal.ord(ns)))return}

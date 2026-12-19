@@ -34,7 +34,9 @@ const st=p.blank();
 Object.assign(st.tasks[0],{start:'2027-01-01',dur:3});
 st.tasks.push({id:2,name:'竣工',level:0,start:'2027-01-01',dur:0,weight:0,pct:0,preds:[{id:1,type:'FS',lag:0}]});
 const m=p.compute(st);
-assert.equal(p.fmt(m.pe-1),'2027/1/4');
+// 接在工項完成之後的收尾里程碑落在前置完成當天，完工日不會多一天
+assert.equal(p.fmt(m.pe-1),'2027/1/3');
+assert.equal(p.fmt(m.C[1].es),'2027/1/3');
 assert.equal(m.durTotal,3);
 assert.equal(m.C[1].dur,0);
 st.nextId=100;

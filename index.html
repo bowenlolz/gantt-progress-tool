@@ -2089,7 +2089,9 @@ function netSvg(opt){opt=opt||{};const P=LIGHT,T=S.tasks,C=M.C,NW=176,NH=74,GX=5
   const cols=[];idx.forEach(i=>{(cols[rank.get(i)]=cols[rank.get(i)]||[]).push(i)});
   const slot=new Map();let maxSlot=0;
   cols.forEach(col=>{const want=i=>{const ls=links(i);if(!ls.length)return -1;const d=ls.find(l=>l.driving)||ls[0];return slot.get(d.from)};
-    const a=col.map(i=>({i,w:want(i)})).sort((x,y)=>(x.w<0?1e9:x.w)-(y.w<0?1e9:y.w)||x.i-y.i);let prev=-1;
+    // 同一列的候選：要徑優先（讓要徑盡量排成最上面一直線），沒有任何前後關係的獨立工項排最後
+    const pri=i=>C[i].crit?0:(C[i].succ.some(q=>inSet.has(q.to))||links(i).length?1:2);
+    const a=col.map(i=>({i,w:want(i),p:pri(i)})).sort((x,y)=>(x.w<0?1e9:x.w)-(y.w<0?1e9:y.w)||x.p-y.p||x.i-y.i);let prev=-1;
     for(const q of a){const sl=Math.max(q.w<0?0:q.w,prev+1);slot.set(q.i,sl);prev=sl;maxSlot=Math.max(maxSlot,sl)}});
   const X=i=>pad+rank.get(i)*(NW+GX),Y=i=>top+slot.get(i)*(NH+GY);
   const W=Math.max(760,pad*2+Math.max(1,cols.length)*(NW+GX)-GX),H=top+(idx.length?(maxSlot+1)*(NH+GY)-GY:60)+pad;
@@ -2131,7 +2133,7 @@ async function buildNetPdf(size,critOnly){
   const fb=await loadFonts(),doc=new window.jspdf.jsPDF({orientation:"landscape",unit:"mm",format:size,compress:true});
   doc.addFileToVFS("NotoTC-R.ttf",fb.r);doc.addFont("NotoTC-R.ttf","NotoTC","normal");doc.addFileToVFS("NotoTC-B.ttf",fb.b);doc.addFont("NotoTC-B.ttf","NotoTC","bold");
   doc.setProperties({title:S.name+" 要徑網狀圖"});
-  const pw=doc.internal.pageSize.getWidth(),ph=doc.internal.pageSize.getHeight(),mg=8,aw=pw-mg*2,ah=ph-mg*2,e=netSvg({font:"NotoTC",critOnly}),MINK=.19;
+  const pw=doc.internal.pageSize.getWidth(),ph=doc.internal.pageSize.getHeight(),mg=8,aw=pw-mg*2,ah=ph-mg*2,e=netSvg({font:"NotoTC",critOnly}),MINK=.14;
   const kFit=Math.min(aw/e.W,ah/e.H,.42),k=Math.max(kFit,MINK),nx=Math.max(1,Math.ceil(e.W*k/aw-1e-6)),ny=Math.max(1,Math.ceil(e.H*k/ah-1e-6));
   const holder=document.createElement("div");holder.style.cssText="position:absolute;left:-99999px;top:0";document.body.appendChild(holder);
   try{let n=0;for(let py=0;py<ny;py++)for(let px=0;px<nx;px++){if(n++)doc.addPage(size,"landscape");holder.innerHTML=e.svg;

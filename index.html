@@ -533,6 +533,9 @@ table.cm td.sub{width:44px;min-width:44px;font-weight:700}
         <li><b>拖曳排序與多選批次操作</b>：按住左側「項次」格上下拖曳即可排序（摘要列連同子項一起搬移）。按住 <code>Ctrl/Cmd</code> 點項次可多選，<code>Shift</code> 可連續選取，進行批次升降階、批次改完成%、批次切換日曆天或刪除。</li>
         <li><b>甘特圖直接操作</b>：拖曳長條中間可平移、拖曳右邊緣可改完成日；開啟「完成度線」後可直接拖曳長條上的圓點把手調整完成%。滑鼠移到長條或 S 曲線可看詳細提示。</li>
         <li><b>基準線對照</b>：鎖定「原核定基準」後，調整修正排程或趕工計畫時，甘特圖會以灰條與虛線 S 曲線即時比對原定計畫。</li>
+        <li><b>限制條件與截止日</b>：選取工項後按「限制／截止日」，可設不得早於／不得晚於／必須於某日開始或完成；截止日只在圖上標箭頭，超過時亮紅色，不會卡住排程。可在「檢視 → 顯示哪些欄位」打開「限制／截止日」欄直接點選。</li>
+        <li><b>浮時、進度線與重排</b>：欄位可加開自由浮時、最晚開始、最晚完成；「檢視」可開啟浮時條與進度線（落後往左折、超前往右折）。篩選列的「重排未完成工項」會把資料日期前沒做完的部分順延到資料日期之後，推算預測完工日，並把原排程存成基準線；可按「復原」取消。</li>
+        <li><b>MS Project 交換</b>：「開啟／匯入」可讀 MS Project 的 .xml（含行事曆、工期、前置、限制條件、截止日）；「匯出與存檔」可匯出 .xml 給 MS Project 開啟。</li>
         <li><b>權重計算與金額分配</b>：按「權重計算」可設定契約總價並扣除職安、品管、稅金、利潤及其他費用；大項金額會自動依細項工期比例分配。</li>
         <li><b>表格快捷鍵與匯入／分享</b>：<code>Enter</code>／<code>Shift+Enter</code> 上下移動、<code>↑↓</code> 換列、<code>Esc</code> 放棄修改、<code>Ctrl+Z</code>／<code>Ctrl+Y</code> 復原重做。在「工項」欄可直接貼上 Excel 多列（含 1.1、1.1.1 編號自動分階層）。「開啟／匯入」支援 <code>.json</code>、MS Project <code>.xml</code> 及 <code>.csv</code>；「匯出與存檔」可產生免伺服器唯讀分享連結。</li>
       </ul>
@@ -675,7 +678,7 @@ function sanitize(o){
   let mx=0;
   st.tasks=o.tasks.map((t,i)=>{const id=Number.isInteger(t.id)?t.id:i+1;mx=Math.max(mx,id);
     return {id,name:String(t.name==null?"":t.name),level:Math.max(0,parseInt(t.level)||0),start:isNaN(d2n(t.start))?st.statusDate:t.start,dur:Math.max(0,Math.round(+t.dur||0)),weight:Math.max(0,+t.weight||0),pct:Math.min(100,Math.max(0,+t.pct||0)),tail:Math.max(0,Math.round(+t.tail||0)),lead:Math.max(0,Math.round(+t.lead||0)),hidden:!!t.hidden,collapsed:!!t.collapsed,calDay:!!t.calDay,owner:String(t.owner||""),note:String(t.note||""),amount:Math.max(0,+t.amount||0),amtIn:+t.amtIn>0?+t.amtIn:undefined,
-      con:t.con&&CON_T[t.con.type]&&!isNaN(d2n(t.con.date))?{type:t.con.type,date:t.con.date}:undefined,dl:t.dl&&!isNaN(d2n(t.dl))?t.dl:undefined,
+      con:t.con&&CON_T[t.con.type]&&!isNaN(d2n(t.con.date))?{type:t.con.type,date:t.con.date}:undefined,dl:t.dl&&!isNaN(d2n(t.dl))?t.dl:undefined,rs:t.rs&&+t.rs.dur>0&&+t.rs.base>0?{dur:+t.rs.dur,base:+t.rs.base}:undefined,
       preds:(Array.isArray(t.preds)?t.preds:[]).filter(p=>p&&Number.isInteger(p.id)).map(p=>({id:p.id,type:["FS","SS","FF","SF"].includes(p.type)?p.type:"FS",lag:Math.round(+p.lag||0)}))}});
   st.actuals=(Array.isArray(o.actuals)?o.actuals:[]).filter(a=>a&&!isNaN(d2n(a.date))).map(a=>({date:a.date,pct:Math.min(100,Math.max(0,+a.pct||0))}));
   st.cal=o.cal&&typeof o.cal==="object"?{on:!!o.cal.on,plain:!!o.cal.plain,free:!!o.cal.free,sunday:o.cal.sunday!==false,start:isNaN(d2n(o.cal.start))?undefined:o.cal.start,off:(Array.isArray(o.cal.off)?o.cal.off:[]).filter(r=>r&&!isNaN(d2n(r.s))&&!isNaN(d2n(r.e))).map(r=>({s:r.s,e:r.e,note:String(r.note||"")})),marks:(Array.isArray(o.cal.marks)?o.cal.marks:[]).filter(r=>r&&!isNaN(d2n(r.d))&&r.note).map(r=>Object.assign({d:r.d,note:String(r.note)},typeof r.show==="boolean"?{show:r.show}:{}))}:null;
@@ -829,6 +832,8 @@ function compute(st){
         if(c.msEnd){c.es=cal.real?c.oes-1:cal.day(c.oes-1);c.ef=c.es}}
       // 最晚開始／完成（實際日期）與自由浮時（延後幾天不會動到任何後續工項）
       c.ls=c.msEnd?(cal.real?c.ols-1:cal.day(c.ols-1)):cal.day(c.ols);c.lf=cd?(c.ls+dur):(cal.real?c.olf:(dur>0?cal.day(c.olf-1)+1:c.ls));
+      // 浮時為 0 時最晚日期就是排定日期；開始日落在不計工期日時也不讓「最晚開始」顯示得比開始日還早
+      if(c.float===0){c.ls=c.es;c.lf=c.ef}else if(c.float>0&&c.ls<c.es){const g=c.es-c.ls;c.ls+=g;c.lf+=g}
       {let ff=Infinity;for(const sc of c.succ){const x=C[sc.to];for(const l of x.links)if(l.from===i&&l.v!=null){const g=cal.free&&!T[sc.to].calDay?cal.cnt(x.oes)-cal.cnt(l.v):x.oes-l.v;if(g<ff)ff=g}}
         c.ff=Math.max(0,ff===Infinity?c.float:Math.min(ff,c.float))}
       {const cn=T[i].con,cnD=cn?d2n(cn.date):NaN;c.conLate=cn&&!isNaN(cnD)&&(cn.type==="FNLT"||cn.type==="MFO")?Math.max(0,Math.max(c.es,c.ef-1)-cnD):0}
@@ -903,6 +908,16 @@ function makeBaseline(name){const tasks={};
     for(let d=M.ps;d<M.pe;d+=step)curve.push([d,+num(plannedAt(M,d),3)]);
     if(curve[curve.length-1][0]!==M.pe-1)curve.push([M.pe-1,100])}
   return {name:(name||"原核定進度").trim()||"原核定進度",savedAt:n2d(todayNum()),ps:M.ps,pe:M.pe,durTotal:M.durTotal,tasks,curve}}
+// 重排未完成工項：資料日期前該開始而還沒開始的，順延到資料日期隔天；做到一半而落後的，把剩下的工期接在資料日期之後。
+// 剩餘工期一律用「重排前的原工期」算（記在 t.rs），所以同一個資料日期重複執行不會越排越長。
+function reschedApply(st,m){const sd=m.sd,cal=m.cal,nd0=n2d(sd+1);let moved=0,ext=0,skip=0;
+  st.tasks.forEach((t,i)=>{const c=m.C[i];if(c.summary||t.dur<=0||t.pct>=100||c.es>sd)return;
+    if(t.pct<=0){if(t.con&&t.con.type!=="SNET"){skip++;return}
+      if(c.links.length||t.con){const cur=t.con?d2n(t.con.date):-Infinity;if(cur<sd+1){t.con={type:"SNET",date:nd0};moved++}}
+      else if(d2n(t.start)<sd+1){t.start=nd0;moved++}}
+    else{const base=t.rs&&t.rs.dur===t.dur?t.rs.base:t.dur,el=t.calDay?sd+1-c.es:cal.pc(sd+1)-cal.pc(c.es),nd=el+Math.ceil(base*(1-t.pct/100));
+      if(nd>t.dur){t.dur=nd;t.rs={dur:nd,base};ext++}}});
+  return {moved,ext,skip}}
 function actualAt(m,d){let v=null;for(const r of m.recs){if(r.d<=d)v=r.p;else break}return v}
 function predText(t){const idx=new Map(S.tasks.map((x,i)=>[x.id,i]));
   return t.preds.map(p=>(idx.get(p.id)+1)+(p.type==="FS"?"":p.type)+(p.lag?(p.lag>0?"+":"")+p.lag:"")).join(",")}
@@ -1623,33 +1638,26 @@ $("conClear").onclick=()=>{const i=ix(conId);if(i<0)return closeCon();mutate(()=
 $("left").addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-con]");if(b){e.preventDefault();openCon(+b.dataset.con)}});
 /* ---------- 重排未完成工項 ---------- */
 // 資料日期前該開始而還沒開始的：順延到資料日期隔天；做到一半而落後的：把剩下的工期接在資料日期之後
-function reschedule(){const sd=M.sd,cal=M.cal,pe0=M.pe;let moved=0,ext=0,skip=0,madeBl=false;const plan=[];
-  S.tasks.forEach((t,i)=>{const c=M.C[i];if(c.summary||t.dur<=0||t.pct>=100||c.es>sd)return;
-    if(t.pct<=0){if(t.con&&t.con.type!=="SNET"){skip++;return}plan.push({i,move:1})}
-    else{const el=t.calDay?sd+1-c.es:cal.pc(sd+1)-cal.pc(c.es),nd=el+Math.ceil(t.dur*(1-t.pct/100));if(nd>t.dur)plan.push({i,dur:nd})}});
-  if(!plan.length){toast(skip?"沒有可重排的工項（"+skip+" 項有「必須／不得晚於」限制，未變動）":"資料日期 "+fmt(sd)+" 之前沒有落後的未完成工項，不需要重排");return}
-  mutate(()=>{if(!S.baseline){S.baseline=makeBaseline("重排前進度");S.show.baseline=true;madeBl=true}
-    const nd=n2d(sd+1);
-    for(const q of plan){const t=S.tasks[q.i];
-      if(q.move){if(M.C[q.i].links.length||t.con)t.con={type:"SNET",date:t.con&&d2n(t.con.date)>sd+1?t.con.date:nd};else t.start=nd;moved++}
-      else{t.dur=q.dur;ext++}}});
-  toast("已重排："+(moved?moved+" 項順延到資料日期之後開始":"")+(moved&&ext?"、":"")+(ext?ext+" 項延長工期":"")+"；預測完工日 "+fmt(pe0-1)+(M.pe!==pe0?" → "+fmt(M.pe-1):"（不變）")+(skip?"；"+skip+" 項有限制條件未變動":"")+(madeBl?"。原排程已存成基準線「重排前進度」供對照":"")+"。可按「復原」取消")}
+function reschedule(){const sd=M.sd,pe0=M.pe,dry=reschedApply(JSON.parse(JSON.stringify(S)),M);let r=dry,madeBl=false;
+  if(!dry.moved&&!dry.ext){toast(dry.skip?"沒有可重排的工項（"+dry.skip+" 項有「必須／不得晚於」限制，未變動）":"資料日期 "+fmt(sd)+" 之前沒有需要重排的未完成工項");return}
+  mutate(()=>{if(!S.baseline){S.baseline=makeBaseline("重排前進度");S.show.baseline=true;madeBl=true}r=reschedApply(S,M)});
+  toast("已重排："+(r.moved?r.moved+" 項順延到資料日期之後開始":"")+(r.moved&&r.ext?"、":"")+(r.ext?r.ext+" 項延長工期":"")+"；預測完工日 "+fmt(pe0-1)+(M.pe!==pe0?" → "+fmt(M.pe-1):"（不變）")+(r.skip?"；"+r.skip+" 項有限制條件未變動":"")+(madeBl?"。原排程已存成基準線「重排前進度」供對照":"")+"。可按「復原」取消")}
 $("bResched").onclick=reschedule;
 /* ---------- 匯出 MS Project XML ---------- */
 function buildMspXml(){const x=v=>String(v==null?"":v).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"),cal=M.cal,L=[];
-  const st=d=>n2d(d)+"T08:00:00",fi=d=>n2d(d)+"T17:00:00",sun=cal.on&&cal.sun,TY={FF:0,FS:1,SF:2,SS:3},CT={MSO:2,MFO:3,SNET:4,FNLT:7};
+  const st=d=>n2d(d)+"T08:00:00",fi=d=>n2d(d)+"T17:00:00",useCal=cal.on&&!cal.plain,sun=useCal&&cal.sun,TY={FF:0,FS:1,SF:2,SS:3},CT={MSO:2,MFO:3,SNET:4,FNLT:7};
   const wt="<WorkingTimes><WorkingTime><FromTime>08:00:00</FromTime><ToTime>12:00:00</ToTime></WorkingTime><WorkingTime><FromTime>13:00:00</FromTime><ToTime>17:00:00</ToTime></WorkingTime></WorkingTimes>";
   L.push('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>','<Project xmlns="http://schemas.microsoft.com/project">','<SaveVersion>14</SaveVersion>',"<Name>"+x(S.name)+"</Name>","<Title>"+x(S.name)+"</Title>","<ScheduleFromStart>1</ScheduleFromStart>","<StartDate>"+st(M.ps)+"</StartDate>","<FinishDate>"+fi(M.pe-1)+"</FinishDate>","<CalendarUID>1</CalendarUID>","<DefaultStartTime>08:00:00</DefaultStartTime>","<DefaultFinishTime>17:00:00</DefaultFinishTime>","<MinutesPerDay>480</MinutesPerDay>","<MinutesPerWeek>"+(sun?2880:3360)+"</MinutesPerWeek>","<DaysPerMonth>"+(sun?26:30)+"</DaysPerMonth>","<DurationFormat>7</DurationFormat>","<StatusDate>"+fi(M.sd)+"</StatusDate>","<NewTasksAreManual>0</NewTasksAreManual>");
   L.push("<Calendars><Calendar><UID>1</UID><Name>工期管理表</Name><IsBaseCalendar>1</IsBaseCalendar><IsBaselineCalendar>0</IsBaselineCalendar><BaseCalendarUID>-1</BaseCalendarUID><WeekDays>");
   for(let d=1;d<=7;d++)L.push("<WeekDay><DayType>"+d+"</DayType>"+(d===1&&sun?"<DayWorking>0</DayWorking>":"<DayWorking>1</DayWorking>"+wt)+"</WeekDay>");
   L.push("</WeekDays>");
-  if(cal.on&&M.offR.length){L.push("<Exceptions>");M.offR.forEach(o=>L.push("<Exception><EnteredByOccurrences>0</EnteredByOccurrences><TimePeriod><FromDate>"+n2d(o.s)+"T00:00:00</FromDate><ToDate>"+n2d(o.e)+"T23:59:00</ToDate></TimePeriod><Occurrences>"+(o.e-o.s+1)+"</Occurrences><Name>"+x(o.note||"不計工期")+"</Name><Type>1</Type><DayWorking>0</DayWorking></Exception>"));L.push("</Exceptions>")}
+  if(useCal&&M.offR.length){L.push("<Exceptions>");M.offR.forEach(o=>L.push("<Exception><EnteredByOccurrences>0</EnteredByOccurrences><TimePeriod><FromDate>"+n2d(o.s)+"T00:00:00</FromDate><ToDate>"+n2d(o.e)+"T23:59:00</ToDate></TimePeriod><Occurrences>"+(o.e-o.s+1)+"</Occurrences><Name>"+x(o.note||"不計工期")+"</Name><Type>1</Type><DayWorking>0</DayWorking></Exception>"));L.push("</Exceptions>")}
   L.push("</Calendar></Calendars>","<Tasks>");
   L.push("<Task><UID>0</UID><ID>0</ID><Name>"+x(S.name)+"</Name><Type>1</Type><IsNull>0</IsNull><WBS>0</WBS><OutlineNumber>0</OutlineNumber><OutlineLevel>0</OutlineLevel><Start>"+st(M.ps)+"</Start><Finish>"+fi(M.pe-1)+"</Finish><Summary>1</Summary></Task>");
   const cnt=[];
   S.tasks.forEach((t,i)=>{const c=M.C[i],lv=t.level;cnt.length=lv+1;cnt[lv]=(cnt[lv]||0)+1;for(let k=0;k<lv;k++)if(!cnt[k])cnt[k]=1;const on=cnt.slice(0,lv+1).join("."),ms=!c.summary&&c.dur===0;
     let a="<Task><UID>"+t.id+"</UID><ID>"+(i+1)+"</ID><Name>"+x(t.name)+"</Name><Type>"+(c.summary?1:0)+"</Type><IsNull>0</IsNull><WBS>"+on+"</WBS><OutlineNumber>"+on+"</OutlineNumber><OutlineLevel>"+(lv+1)+"</OutlineLevel>";
-    a+="<Start>"+st(c.es)+"</Start><Finish>"+(ms?st(c.es):fi(c.finish))+"</Finish><Duration>PT"+(c.dur*(t.calDay&&!c.summary?24:8))+"H0M0S</Duration><DurationFormat>"+(t.calDay&&!c.summary?20:7)+"</DurationFormat>";
+    a+="<Start>"+st(c.es)+"</Start><Finish>"+(ms?st(c.es):fi(c.finish))+"</Finish><Duration>PT"+(c.dur*(t.calDay&&!c.summary?24:8))+"H0M0S</Duration><DurationFormat>"+(t.calDay&&!c.summary?8:7)+"</DurationFormat>";
     a+="<Milestone>"+(ms?1:0)+"</Milestone><Summary>"+(c.summary?1:0)+"</Summary><Critical>"+(c.crit?1:0)+"</Critical><PercentComplete>"+Math.round(c.pct)+"</PercentComplete>";
     if(!c.summary){const cn=t.con||(c.links.length||c.es<=M.ps?null:{type:"SNET",date:n2d(c.es)});   // 沒有前置的工項用「不得早於」記住開始日，否則 MS Project 會把它排回開工日
       if(cn)a+="<ConstraintType>"+CT[cn.type]+"</ConstraintType><ConstraintDate>"+(cn.type==="FNLT"||cn.type==="MFO"?cn.date+"T17:00:00":cn.date+"T08:00:00")+"</ConstraintDate>";else a+="<ConstraintType>0</ConstraintType>"}
@@ -1863,6 +1871,22 @@ function parseMspXml(txt){
   const sdRaw=g(doc,"StatusDate")||g(doc,"CurrentDate");
   const tNodes=[...doc.getElementsByTagName("Task")];
   const uidMap=new Map(),raw=[];
+  // 行事曆：讀專案行事曆的每週休息日與例外日，轉成工期管理表；讀得到就用「工期」欄的工作天數，讀不到才用起訖日的日曆天
+  const kid=(el,tag)=>[...el.children].find(n=>n.localName===tag),kv=(el,tag)=>{const n=el&&kid(el,tag);return n?n.textContent.trim():""};
+  const root=doc.documentElement,mpd=+kv(root,"MinutesPerDay")||480,calUid=kv(root,"CalendarUID");
+  const calEl=[...doc.getElementsByTagName("Calendar")].find(c=>kv(c,"UID")===calUid&&calUid!=="")||null;
+  let mspCal=null;
+  if(calEl){const wk=new Array(7).fill(true),off=[],seen=new Set(),iso=v=>(v||"").slice(0,10);
+    const addOff=(a,b,note)=>{a=iso(a);b=iso(b);if(isNaN(d2n(a))||isNaN(d2n(b))||d2n(b)<d2n(a)||d2n(b)-d2n(a)>400)return;const k=a+b;if(!seen.has(k)){seen.add(k);off.push({s:a,e:b,note:note||"非工作日"})}};
+    const wds=kid(calEl,"WeekDays");
+    if(wds)for(const wd of wds.children){const dt=+kv(wd,"DayType"),work=kv(wd,"DayWorking")!=="0";
+      if(dt>=1&&dt<=7)wk[dt-1]=work;else if(dt===0&&!work){const tp=kid(wd,"TimePeriod");if(tp)addOff(kv(tp,"FromDate"),kv(tp,"ToDate"))}}
+    const exs=kid(calEl,"Exceptions");
+    if(exs)for(const ex of exs.children){if(kv(ex,"DayWorking")==="1")continue;const tp=kid(ex,"TimePeriod");if(tp)addOff(kv(tp,"FromDate"),kv(tp,"ToDate"),kv(ex,"Name"))}
+    if(wk.some(x=>x))mspCal={wk,off}}
+  const ELAPSED=new Set([4,6,8,10,12,36,38,40,42,44]);
+  const durOf=el=>{const m=/^P(?:(\d+)D)?T?(?:(\d+(?:\.\d+)?)H)?(?:(\d+(?:\.\d+)?)M)?/.exec(g(el,"Duration"));if(!m||(!m[1]&&!m[2]&&!m[3]))return null;
+    const min=(+m[1]||0)*1440+(+m[2]||0)*60+(+m[3]||0),el2=ELAPSED.has(+g(el,"DurationFormat"));return {days:Math.max(0,Math.round(min/(el2?1440:mpd))),elapsed:el2}};
   for(const el of tNodes){
     const uid=+g(el,"UID"),id=+g(el,"ID"),name=g(el,"Name");
     if(!name||id===0)continue;
@@ -1870,11 +1894,12 @@ function parseMspXml(txt){
     const sRaw=(g(el,"Start")||"").slice(0,10),fRaw=(g(el,"Finish")||"").slice(0,10);
     if((sRaw&&isNaN(d2n(sRaw)))||(fRaw&&isNaN(d2n(fRaw)))||(sRaw&&fRaw&&d2n(fRaw)<d2n(sRaw)))throw new Error("工項「"+name+"」日期無效");
     const ms=g(el,"Milestone")==="1";
-    const durStr=g(el,"Duration");
-    let dur=1;
+    const dv=durOf(el);
+    let dur=1,calDay=false;
     if(ms)dur=0;
+    else if(mspCal&&dv){dur=Math.max(1,dv.days);calDay=dv.elapsed}
     else if(sRaw&&fRaw&&!isNaN(d2n(sRaw))&&!isNaN(d2n(fRaw)))dur=Math.max(1,d2n(fRaw)-d2n(sRaw)+1);
-    else{const hm=/PT(\d+)H/.exec(durStr);if(hm)dur=Math.max(1,Math.round(+hm[1]/8))}
+    else if(dv)dur=Math.max(1,dv.days);
     const pct=Math.min(100,Math.max(0,+g(el,"PercentComplete")||0));
     const note=g(el,"Notes")||"";
     const cType={2:"MSO",3:"MFO",4:"SNET",7:"FNLT"}[+g(el,"ConstraintType")],cDate=(g(el,"ConstraintDate")||"").slice(0,10),dlRaw=(g(el,"Deadline")||"").slice(0,10);
@@ -1882,11 +1907,11 @@ function parseMspXml(txt){
       const puid=+g(pl,"PredecessorUID"),tp=+g(pl,"Type");
       const type=tp===0?"FF":tp===2?"SF":tp===3?"SS":"FS";
       const lagRaw=+g(pl,"LinkLag")||0; // MS Project LinkLag = 1/10 minutes; 4800 = 1 workday (8h)
-      const lag=Math.round(lagRaw/4800);
+      const lag=Math.round(lagRaw/(mpd*10));
       return {puid,type,lag};
     });
     const newId=raw.length+1;uidMap.set(uid,newId);
-    raw.push({id:newId,name,level:lv,start:!isNaN(d2n(sRaw))?sRaw:n2d(todayNum()),dur,weight:0,pct,preds:[],plinks,note,owner:"",con:cType&&!isNaN(d2n(cDate))?{type:cType,date:cDate}:undefined,dl:!isNaN(d2n(dlRaw))?dlRaw:undefined});
+    raw.push({id:newId,name,level:lv,start:!isNaN(d2n(sRaw))?sRaw:n2d(todayNum()),dur,weight:0,pct,preds:[],plinks,note,owner:"",calDay:calDay||undefined,con:cType&&!isNaN(d2n(cDate))?{type:cType,date:cDate}:undefined,dl:!isNaN(d2n(dlRaw))?dlRaw:undefined});
   }
   if(!raw.length)throw new Error("no tasks");
   // 把 PredecessorUID 轉成本工具 id，並均分葉工項權重
@@ -1901,7 +1926,14 @@ function parseMspXml(txt){
     if(!summarySet.has(t.id)&&t.dur>0&&leafDur>0)t.weight=+((t.dur/leafDur)*100).toFixed(4);
   });
   const st=blank();st.name=projName;if(sdRaw&&!isNaN(d2n(sdRaw.slice(0,10))))st.statusDate=sdRaw.slice(0,10);
-  st.tasks=raw;st.nextId=raw.length+1;return validateImport(st);
+  st.tasks=raw;st.nextId=raw.length+1;
+  if(mspCal){const ds=raw.map(t=>d2n(t.start)).filter(x=>!isNaN(x)),lo=Math.min(...ds),psRaw=kv(root,"StartDate").slice(0,10),p0=!isNaN(d2n(psRaw))?Math.min(d2n(psRaw),lo):lo;
+    let hi=Math.max(...ds);tNodes.forEach(el=>{const f=d2n((g(el,"Finish")||"").slice(0,10));if(!isNaN(f)&&f>hi)hi=f});
+    const off=mspCal.off.slice(),WN="日一二三四五六";
+    // 本工具的每週休息日只有「星期日」一個開關，其他每週固定休息日（例如週六）展開成逐日的不計工期日
+    for(let d=p0;d<=hi+400;d++){const w=(d+4)%7;if(w!==0&&!mspCal.wk[w])off.push({s:n2d(d),e:n2d(d),note:"週"+WN[w]})}
+    st.cal={on:true,plain:false,free:false,sunday:!mspCal.wk[0],start:n2d(p0),off,marks:[]}}
+  return validateImport(st);
 }
 function parseCsvRows(txt){
   const rows=[],s=txt.replace(/^\uFEFF/,"");let row=[],cur="",inQ=false;
@@ -2326,7 +2358,7 @@ plist.filter(p=>p.del&&Date.now()-p.del>7*864e5).forEach(p=>{ls.del(KEY+":p:"+p.
   addProject(st)})();
 try{matchMedia("(prefers-color-scheme: dark)").addEventListener("change",render)}catch(e){}
 new MutationObserver(render).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});
-window.__gantt={buildMspXml,reschedule,openCon,applyEdit,buildCalPdf,buildCalXlsx,buildPdf,buildXlsx,buildReportText,chartCanvas,encodeShare,decodeShare,get S(){return S},get M(){return M},exportSvg,makeBaseline,parseCalRows,parseCsvTasks,parseMspXml};
+window.__gantt={reschedApply,buildMspXml,reschedule,openCon,applyEdit,buildCalPdf,buildCalXlsx,buildPdf,buildXlsx,buildReportText,chartCanvas,encodeShare,decodeShare,get S(){return S},get M(){return M},exportSvg,makeBaseline,parseCalRows,parseCsvTasks,parseMspXml};
 })();
 </script>
 </body>

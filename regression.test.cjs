@@ -9,7 +9,7 @@ new Function(js); // syntax check
 const core = cut('let HH=54;', 'function predText');
 const validation = cut('let importWarn=[];', 'function parseMspXml');
 const csv = cut('function parseCsvRows', '$("fOpen").addEventListener');
-const p = new Function(core + validation + csv + '\nreturn {sample,blank,sanitize,compute,plannedAt,d2n,fmt,validateImport,parseCsvTasks,makeBaseline,warns:()=>importWarn,set: st=>{S=st;M=compute(S)}};')();
+const p = new Function(core + validation + csv + '\nreturn {sample,blank,sanitize,compute,plannedAt,d2n,fmt,validateImport,parseCsvTasks,makeBaseline,reschedApply,warns:()=>importWarn,set: st=>{S=st;M=compute(S)}};')();
 const sample = p.compute(p.sample());
 assert.equal(p.fmt(sample.ps),'2026/3/2');
 assert.equal(p.fmt(sample.pe-1),'2027/8/27');
@@ -64,4 +64,19 @@ const storageTest = new Function('let fail=false;const localStorage={getItem:()=
 assert.equal(storageTest.ok,true);
 assert.equal(storageTest.failure,false);
 assert.equal(storageTest.state.ok,false);
-console.log('PASS: syntax, sample, milestone boundaries, baseline, date validation, duplicate ID, cycles and storage failures');
+// ---- 限制條件、截止日、自由浮時 ----
+{const s2=p.sample(),T=s2.tasks,iso=d=>new Date(d*864e5).toISOString().slice(0,10);
+  let m0=p.compute(s2);const k=11,es0=m0.C[k].es;                       // 2.3.2 推進作業
+  assert.equal(m0.C[13].ff,13);assert.equal(m0.C[13].float,38);          // 自由浮時 ≤ 總浮時
+  m0.C.forEach(c=>{if(!c.summary){assert.ok(c.ff>=0&&c.ff<=Math.max(0,c.float));assert.ok(c.float<0||c.ls>=c.es)}});
+  T[k].con={type:'SNET',date:iso(es0+30)};let m1=p.compute(s2);assert.ok(m1.C[k].es>=es0+30);assert.equal(m1.C[k].conBreak,false);
+  T[k].con={type:'MSO',date:iso(es0-60)};m1=p.compute(s2);assert.equal(m1.C[k].conBreak,true);assert.ok(m1.C[k].es<es0);
+  T[k].con={type:'FNLT',date:iso(es0)};m1=p.compute(s2);assert.ok(m1.C[k].conLate>0);assert.ok(m1.C[k].float<0);assert.equal(m1.C[k].es,es0);
+  delete T[k].con;T[k].dl=iso(es0);m1=p.compute(s2);assert.ok(m1.C[k].dlLate>0);assert.equal(m1.pe,m0.pe);assert.ok(m1.conWarn.length>=1);
+  assert.equal(p.sanitize(JSON.parse(JSON.stringify(s2))).tasks[k].dl,iso(es0));}
+// ---- 重排未完成工項：同一資料日期重複執行結果不變 ----
+{const s3=p.sample();let m=p.compute(s3);const pe0=m.pe;
+  const r1=p.reschedApply(s3,m);assert.ok(r1.ext>0);m=p.compute(s3);const pe1=m.pe,snap=JSON.stringify(s3.tasks);assert.ok(pe1>pe0);
+  const r2=p.reschedApply(s3,m);assert.deepEqual(r2,{moved:0,ext:0,skip:0});assert.equal(JSON.stringify(s3.tasks),snap);
+  assert.equal(p.compute(p.sanitize(JSON.parse(JSON.stringify(s3)))).pe,pe1);}
+console.log('PASS: syntax, sample, milestone boundaries, baseline, date validation, constraints, float, reschedule, duplicate ID, cycles and storage failures');

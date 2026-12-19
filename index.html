@@ -6,7 +6,7 @@
 <title>工程進度表 甘特圖與S曲線</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
 /* 版面：上方工具列與摘要，中間一張可橫向捲動的進度表（左側工項表固定、右側時間軸），下方實際進度紀錄 */
 :root{
@@ -61,20 +61,6 @@ label.chk{display:inline-flex;gap:4px;align-items:center;font-size:13px;padding:
 @media (max-width:760px){.pax{left:0}}
 .sheet-in{display:flex;width:max-content;padding-bottom:6px}
 .left{position:sticky;left:0;z-index:3;flex:none;background:var(--surface);box-shadow:2px 0 0 var(--grid-strong);--cols:34px 220px 58px 58px 96px 106px 106px 68px 52px 44px 86px 130px}
-.left.h-dur .row>div:nth-child(3),.left.h-dur .lhead>div:nth-child(3){display:none}
-.left.h-weight .row>div:nth-child(4),.left.h-weight .lhead>div:nth-child(4){display:none}
-.left.h-amount .row>div:nth-child(5),.left.h-amount .lhead>div:nth-child(5){display:none}
-.left.h-start .row>div:nth-child(6),.left.h-start .lhead>div:nth-child(6){display:none}
-.left.h-end .row>div:nth-child(7),.left.h-end .lhead>div:nth-child(7){display:none}
-.left.h-pred .row>div:nth-child(8),.left.h-pred .lhead>div:nth-child(8){display:none}
-.left.h-pct .row>div:nth-child(9),.left.h-pct .lhead>div:nth-child(9){display:none}
-.left.h-float .row>div:nth-child(10),.left.h-float .lhead>div:nth-child(10){display:none}
-.left.h-ff .row>div:nth-child(11),.left.h-ff .lhead>div:nth-child(11){display:none}
-.left.h-ls .row>div:nth-child(12),.left.h-ls .lhead>div:nth-child(12){display:none}
-.left.h-lf .row>div:nth-child(13),.left.h-lf .lhead>div:nth-child(13){display:none}
-.left.h-con .row>div:nth-child(14),.left.h-con .lhead>div:nth-child(14){display:none}
-.left.h-owner .row>div:nth-child(15),.left.h-owner .lhead>div:nth-child(15){display:none}
-.left.h-note .row>div:nth-child(16),.left.h-note .lhead>div:nth-child(16){display:none}
 .con-cell{display:block;width:100%;height:100%;border:0;background:none;font:inherit;font-size:12px;color:var(--ink);text-align:left;padding:0 6px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .con-cell:hover{background:var(--head)}.con-cell.late{color:var(--crit);font-weight:700}.con-cell.empty{color:var(--muted)}
 #conDlg{position:fixed;inset:0;z-index:28;background:rgba(15,23,32,.55);display:none;align-items:center;justify-content:center;padding:16px}
@@ -184,6 +170,8 @@ details.sub[open]>summary::before{content:"▾ "}
 .lhead{position:sticky;top:0;z-index:4;height:54px;background:var(--head);border-bottom:1px solid var(--grid-strong);font-size:12px;font-weight:700}
 .lhead>div{display:flex;align-items:center;justify-content:center;border-right:1px solid var(--grid);text-align:center;line-height:1.2}
 .row{height:28px;border-bottom:1px solid var(--grid);font-size:12.5px;font-variant-numeric:tabular-nums}
+/* 畫面外的列先不排版，工項多時每次修改後的重新排版可快四成 */
+.left .row{content-visibility:auto;contain-intrinsic-size:auto 28px}
 .row>div{border-right:1px solid var(--grid);min-width:0;display:flex;align-items:center;overflow:hidden}
 .row .no{justify-content:center;color:var(--muted);cursor:pointer;font-size:12px;border-left:3px solid transparent}
 .row.is-crit .no{border-left-color:var(--crit)}
@@ -1125,6 +1113,9 @@ function syncSelUi(){
   const bb=$("batchBar");
   if(bb){bb.hidden=mc<2;$("batchCnt").textContent=mc}
 }
+let rowListDirty=true;
+function fillRowList(){if(!rowListDirty)return;rowListDirty=false;const rl=$("rowList"),rst=rl.scrollTop;
+  rl.innerHTML=`<label class="chk" for="rw-root" style="padding-left:6px;font-weight:700"><input type="checkbox" id="rw-root" data-root="1"${S.show.root===false?"":" checked"}>0　${esc(S.name)}（整體）</label>`+S.tasks.map((t,i)=>`<label class="chk" for="rw-${t.id}" style="padding-left:${6+t.level*12}px${M.C[i].summary?";font-weight:700":""}"><input type="checkbox" id="rw-${t.id}" data-row="${t.id}"${t.hidden?"":" checked"}>${i+1}　${esc(t.name)}</label>`).join("");rl.scrollTop=rst;}
 function render(){
   const keep=document.activeElement&&document.activeElement.id;
   const rmOpen=$("rowMenu")&&$("rowMenu").open,cmOpen=$("colMenu")&&$("colMenu").open;
@@ -1139,10 +1130,13 @@ function render(){
   CK.forEach(k=>{L.classList.toggle("h-"+k,!cols[k]);const el=$("cc-"+k);if(el)el.checked=!!cols[k]});
   L.style.setProperty("--cols","34px "+(S.nameW||220)+"px "+CK.map((k,i)=>cols[k]?CW[i]+"px":"").join(" "));
   let h=`<div class="lhead" style="height:${HH}px"><div>項次</div><div style="position:relative">工項<i class="rz" id="nameRz" title="拖曳調整工項欄寬度"></i></div><div class="x">工期<br>(天)</div><div class="x">權重%</div><div class="x">金額</div><div class="x">開始日期</div><div class="x">完成日期</div><div class="x">前置</div><div class="x">完成%</div><div class="x">浮時</div><div class="x">自由<br>浮時</div><div class="x">最晚開始</div><div class="x">最晚完成</div><div class="x">限制／截止日</div><div class="x">負責人</div><div class="x">備註</div></div>`;
+  // 隱藏的欄位不產生儲存格（工項多時可少建四成左右的節點）；每列的欄位儲存格都是 class 以 x 開頭的 div，依 CK 順序排列
+  const cellRx=/<div class="x[ "][^]*?<\/div>/g,pick=html=>{let k=0;return html.replace(cellRx,m=>cols[CK[k++]]?m:"")};
+  h=pick(h);
   const wOk=Math.abs(M.W-100)<0.005,byAmt=M.byAmt;
-  if(S.show.root!==false)h+=`<div class="row root"><div class="no">0</div><div><span class="ro" title="${esc(S.name)}">${esc(S.name)}</span></div><div class="x r"><span class="ro">${M.cal.plain?M.calendarDays:M.durTotal}</span></div><div class="x r"><span class="ro${wOk?"":" warn"}">${num(M.W)}</span></div><div class="x r"><span class="ro">${M.amtTotal?money(M.amtTotal):""}</span></div><div class="x"><span class="ro">${fmt(M.ps)}</span></div><div class="x"><span class="ro">${fmt(M.pe-1)}</span></div><div class="x"></div><div class="x r"><span class="ro">${num(M.actualNow,1)}</span></div><div class="x"></div><div class="x"></div><div class="x"></div><div class="x"></div><div class="x"></div><div class="x"></div><div class="x"></div></div>`;
+  if(S.show.root!==false)h+=pick(`<div class="row root"><div class="no">0</div><div><span class="ro" title="${esc(S.name)}">${esc(S.name)}</span></div><div class="x r"><span class="ro">${M.cal.plain?M.calendarDays:M.durTotal}</span></div><div class="x r"><span class="ro${wOk?"":" warn"}">${num(M.W)}</span></div><div class="x r"><span class="ro">${M.amtTotal?money(M.amtTotal):""}</span></div><div class="x"><span class="ro">${fmt(M.ps)}</span></div><div class="x"><span class="ro">${fmt(M.pe-1)}</span></div><div class="x"></div><div class="x r"><span class="ro">${num(M.actualNow,1)}</span></div><div class="x"></div><div class="x"></div><div class="x"></div><div class="x"></div><div class="x"></div><div class="x"></div><div class="x"></div></div>`);
   const vis=visMask(false);
-  S.tasks.forEach((t,i)=>{if(!vis[i])return;const c=M.C[i],id=t.id,pad=6+t.level*14,isMs=!c.summary&&c.dur===0;
+  S.tasks.forEach((t,i)=>{if(!vis[i])return;const c=M.C[i],id=t.id,pad=6+t.level*14,isMs=!c.summary&&c.dur===0,h0=h.length;
     const cls="row"+(c.summary?" sum":"")+(c.crit&&S.show.crit?" is-crit":"")+(id===selId?" sel":"")+(selIds.has(id)?" multi-sel":"")+(c.behind?" is-behind":"")+(isMs?" is-ms":"");
     h+=`<div class="${cls}" data-id="${id}"><div class="no" draggable="true" title="點選此列；按住拖曳可排序；Ctrl/Cmd 可多選，Shift 可連選">${i+1}</div>`;
     h+=`<div>${c.summary?`<button class="tw" id="tw-${id}" data-tw="${id}" style="margin-left:${pad-4}px" title="${t.collapsed?"展開底下的工項":"收合底下的工項"}" aria-label="${t.collapsed?"展開":"收合"}">${t.collapsed?"▸":"▾"}</button>`:(isMs?`<span class="ms-tag" style="margin-left:${pad+2}px" title="0 天里程碑">◆</span>`:"")}<input id="f-${id}-name" data-f="name" type="text" value="${esc(t.name)}" style="padding-left:${c.summary?2:isMs?2:pad+16}px" aria-label="工項名稱"></div>`;
@@ -1162,7 +1156,7 @@ function render(){
       h+=`<div class="x"><input id="f-${id}-owner" data-f="owner" type="text" value="${esc(t.owner||"")}" placeholder="廠商／負責人" aria-label="負責人"></div>`;
       h+=`<div class="x"><input id="f-${id}-note" data-f="note" type="text" value="${esc(t.note||"")}" placeholder="備註" aria-label="備註"></div>`;
     }
-    h+="</div>"});
+    h=h.slice(0,h0)+pick(h.slice(h0))+"</div>"});
   h+=`<div class="lfoot">${ch.footLabel}預定進度 %</div><div class="lfoot p">累計預定進度 %</div><div class="lfoot a">累計實際進度 %</div>`;
   L.innerHTML=h;
   // 摘要
@@ -1192,8 +1186,8 @@ function render(){
   if(msWithW.length)nt+=`<div class="note warnbar">有 ${msWithW.length} 個 0 天里程碑填有權重（${esc(msWithW.slice(0,3).map(t=>t.name).join("、"))}），里程碑通常權重應為 0，請確認是否誤填。</div>`;
   if((M.actualNow>0.01&&ac==null)||(ac!=null&&Math.abs(M.actualNow-ac)>=0.5)){
     nt+=`<div class="note">依各工項完成% 加權換算為 ${num(M.actualNow)}%，與資料日期（${fmtS(M.sd)}）目前紀錄（${ac==null?"尚無":num(ac)+"%"}）不同。<button id="bSyncRecNow">同步寫入資料日期紀錄</button></div>`}
-  const rl=$("rowList"),rst=rl.scrollTop;
-  rl.innerHTML=`<label class="chk" for="rw-root" style="padding-left:6px;font-weight:700"><input type="checkbox" id="rw-root" data-root="1"${S.show.root===false?"":" checked"}>0　${esc(S.name)}（整體）</label>`+S.tasks.map((t,i)=>`<label class="chk" for="rw-${t.id}" style="padding-left:${6+t.level*12}px${M.C[i].summary?";font-weight:700":""}"><input type="checkbox" id="rw-${t.id}" data-row="${t.id}"${t.hidden?"":" checked"}>${i+1}　${esc(t.name)}</label>`).join("");rl.scrollTop=rst;
+  // 「顯示哪些工項」清單只在選單打開時才重建：收合時讀它的捲動位置會逼瀏覽器把整頁重新排版一次
+  rowListDirty=true;if($("rowMenu").open&&$("viewMenu").open)fillRowList();
   if(M.amtWarn){const nm=k=>"「"+(k+1)+" "+S.tasks[k].name+"」";
     if(M.amtWarn.over.length)nt+=`<div class="note warnbar">${esc(M.amtWarn.over.map(nm).join("、"))} 底下細項已填的金額合計超過大項金額，請調整。<button id="bWtOpen2">開啟權重計算</button></div>`;
     if(M.amtWarn.under.length)nt+=`<div class="note warnbar">${esc(M.amtWarn.under.map(nm).join("、"))} 的大項金額還有剩餘，但底下沒有可分配的細項（細項都已填金額或工期為 0）。</div>`}
@@ -1261,9 +1255,11 @@ let pendingPred=null,predErr=null;
 const entry=()=>plist.find(p=>p.id===pid);
 const touch=()=>{const e=entry();if(e)e.mod=Date.now()};
 const live=()=>plist.filter(p=>!p.del);
+// 存進瀏覽器的復原紀錄：最多 8 步，而且合計不超過約 600KB（工項很多時自動少存幾步，避免塞滿瀏覽器儲存空間）
+function undoKeep(){const u=undo.slice(-8);let n=u.reduce((a,x)=>a+x.length,0);while(u.length>1&&n>600000)n-=u.shift().length;return u}
 function persist(){if(!pid||sharePreview)return;const dataOk=ls.set(KEY+":p:"+pid,JSON.stringify(S));const e=entry();if(e)e.name=S.name;
   const indexOk=ls.set(KEY+":index",JSON.stringify(plist)),curOk=ls.set(KEY+":cur",pid);
-  let historyOk=ls.set(KEY+":u:"+pid,JSON.stringify(undo.slice(-8)));if(!historyOk&&dataOk&&indexOk&&curOk)historyOk=ls.set(KEY+":u:"+pid,"[]");
+  let historyOk=ls.set(KEY+":u:"+pid,JSON.stringify(undoKeep()));if(!historyOk&&dataOk&&indexOk&&curOk)historyOk=ls.set(KEY+":u:"+pid,"[]");
   saveState={ok:dataOk&&indexOk&&curOk,historyOk,at:Date.now()};return saveState.ok}   // 最近幾步復原紀錄也存起來，重新整理或切換專案後還能復原
 function addProject(st,quiet){if(!st.cal)st.cal={on:false,sunday:true,off:[]};sharePreview=false;pid="p"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);plist.push({id:pid,name:st.name,created:Date.now(),mod:Date.now()});S=st;undo=[];redo=[];predErr=null;clearSel();M=compute(S);persist();if(!quiet)render()}
 function openProject(id){let st=null;try{st=sanitize(JSON.parse(ls.get(KEY+":p:"+id)))}catch(e){}
@@ -1568,6 +1564,7 @@ document.addEventListener("click",e=>{document.querySelectorAll("details.colmenu
 document.querySelectorAll("details.colmenu").forEach(m=>m.addEventListener("toggle",()=>{const pop=m.querySelector(".colpop");if(!pop||!m.open)return;pop.style.left="0px";const r=pop.getBoundingClientRect(),over=r.right-(window.innerWidth-12);if(over>0)pop.style.left=Math.max(-r.left+12,-over)+"px"}));
 // 勾選／取消一列時，底下的子項一起顯示或隱藏
 const setHidden=(i,h)=>{const e=subEnd(i);for(let k=i;k<e;k++)T()[k].hidden=h};
+$("rowMenu").addEventListener("toggle",()=>{if($("rowMenu").open)fillRowList()});$("viewMenu").addEventListener("toggle",()=>{if($("viewMenu").open&&$("rowMenu").open)fillRowList()});
 $("rowList").addEventListener("change",e=>{if(e.target.dataset.root){const v=e.target.checked;mutate(()=>{S.show.root=v});return}const id=e.target.dataset.row;if(id==null)return;const i=ix(+id),h=!e.target.checked;mutate(()=>{setHidden(i,h)})});
 const showAll=()=>mutate(()=>{T().forEach(t=>t.hidden=false);S.show.root=true});
 $("rwAll").onclick=showAll;
@@ -1717,8 +1714,6 @@ $("markTable").addEventListener("change",e=>{const i=e.target.dataset.mk;if(i==n
 $("markTable").addEventListener("click",e=>{const i=e.target.dataset.mkdel;if(i!=null)mutate(()=>{S.cal.marks.splice(+i,1)})});
 $("bMkAdd").onclick=()=>{const d=$("mkD").value,n=$("mkN").value.trim();if(isNaN(d2n(d))){toast("請選日期");return}if(!n){toast("請填名稱");return}
   mutate(()=>{if(!S.cal)S.cal={on:false,sunday:true,off:[]};if(!S.cal.marks)S.cal.marks=[];const o=S.cal.marks.find(m=>m.d===d);if(o){o.note=n;o.show=true}else S.cal.marks.push({d,note:n,show:true});S.show.marks=true});$("mkD").value=$("mkN").value=""};
-const curCal=()=>JSON.parse(JSON.stringify(S.cal||{on:false,sunday:true,off:[]}));
-const setCal=nc=>mutate(()=>{if(S.cal){if(nc.plain===undefined&&S.cal.plain)nc.plain=true;if(nc.free===undefined&&S.cal.free)nc.free=true}convertCal(S,nc)});
 // 讀工期管理表：每月一組「年月／星期／日曆天／累計／備註」，日曆天填 0 的日子不計工期
 function parseCalRows(rows){const WK="日一二三四五六",off=new Map(),warn=[],marks=[];let months=0,start=null;
   for(let r=0;r<rows.length;r++){const m=/^\s*(\d{2,4})\s*年\s*(\d{1,2})\s*月/.exec(String((rows[r]||[])[0]==null?"":rows[r][0]));if(!m)continue;

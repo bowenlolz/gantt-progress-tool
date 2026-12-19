@@ -69,8 +69,20 @@ label.chk{display:inline-flex;gap:4px;align-items:center;font-size:13px;padding:
 .left.h-pred .row>div:nth-child(8),.left.h-pred .lhead>div:nth-child(8){display:none}
 .left.h-pct .row>div:nth-child(9),.left.h-pct .lhead>div:nth-child(9){display:none}
 .left.h-float .row>div:nth-child(10),.left.h-float .lhead>div:nth-child(10){display:none}
-.left.h-owner .row>div:nth-child(11),.left.h-owner .lhead>div:nth-child(11){display:none}
-.left.h-note .row>div:nth-child(12),.left.h-note .lhead>div:nth-child(12){display:none}
+.left.h-ff .row>div:nth-child(11),.left.h-ff .lhead>div:nth-child(11){display:none}
+.left.h-ls .row>div:nth-child(12),.left.h-ls .lhead>div:nth-child(12){display:none}
+.left.h-lf .row>div:nth-child(13),.left.h-lf .lhead>div:nth-child(13){display:none}
+.left.h-con .row>div:nth-child(14),.left.h-con .lhead>div:nth-child(14){display:none}
+.left.h-owner .row>div:nth-child(15),.left.h-owner .lhead>div:nth-child(15){display:none}
+.left.h-note .row>div:nth-child(16),.left.h-note .lhead>div:nth-child(16){display:none}
+.con-cell{display:block;width:100%;height:100%;border:0;background:none;font:inherit;font-size:12px;color:var(--ink);text-align:left;padding:0 6px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.con-cell:hover{background:var(--head)}.con-cell.late{color:var(--crit);font-weight:700}.con-cell.empty{color:var(--muted)}
+#conDlg{position:fixed;inset:0;z-index:28;background:rgba(15,23,32,.55);display:none;align-items:center;justify-content:center;padding:16px}
+#conDlg.on{display:flex}
+#conDlg .dlg-card{width:min(520px,100%)}
+#conDlg .frow{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+#conDlg .frow>span{flex:0 0 96px;font-weight:700}
+#conDlg select,#conDlg input[type=date]{flex:1;font:inherit;font-size:14px;color:var(--ink);background:var(--surface);border:1px solid var(--grid-strong);border-radius:4px;padding:6px 8px;min-width:0}
 .sheet.mob-table #chart{display:none}
 .sheet.mob-table .left{position:static;box-shadow:none}
 .sheet.mob-chart .left{display:none}
@@ -303,6 +315,7 @@ table.cm td.sub{width:44px;min-width:44px;font-weight:700}
         <button id="bIn" title="降階：成為上一列的子項">降階 ▶</button>
         <button id="bUp" title="上移">▲</button>
         <button id="bDown" title="下移">▼</button>
+        <button id="bCon" title="設定選取工項的限制條件（不得早於／不得晚於／必須於某日開始或完成）與個別截止日">限制／截止日</button>
         <button id="bCalDay" title="切換選取工項是否改以連續日曆天計算（不扣週日／國定假日／不計工期日，適用養護、審查、交期）">日曆天</button>
       </span>
     </div>
@@ -335,6 +348,9 @@ table.cm td.sub{width:44px;min-width:44px;font-weight:700}
         <label class="chk" for="cNow"><input type="checkbox" id="cNow">今天線（與資料日分開）</label>
         <label class="chk" for="cLimit"><input type="checkbox" id="cLimit">完工期限線</label>
         <label class="chk" for="cMarks"><input type="checkbox" id="cMarks">里程碑</label>
+        <label class="chk" for="cSlack" title="在非要徑工項的長條右側，用細線畫出還有多少浮時"><input type="checkbox" id="cSlack">浮時條</label>
+        <label class="chk" for="cPline" title="在資料日期畫一條折線：落後的工項往左折、超前的往右折"><input type="checkbox" id="cPline">進度線（落後往左折）</label>
+        <label class="chk" for="cCon"><input type="checkbox" id="cCon">限制與截止日標記</label>
         <div class="msep"></div>
       <details class="sub" id="rowMenu"><summary>顯示哪些工項</summary><div class="subpop">
         <div id="rowList" style="max-height:220px;overflow-y:auto;display:flex;flex-direction:column"></div>
@@ -348,7 +364,11 @@ table.cm td.sub{width:44px;min-width:44px;font-weight:700}
         <label class="chk" for="cc-end"><input type="checkbox" id="cc-end">完成日期</label>
         <label class="chk" for="cc-pred"><input type="checkbox" id="cc-pred">前置</label>
         <label class="chk" for="cc-pct"><input type="checkbox" id="cc-pct">完成%</label>
-        <label class="chk" for="cc-float"><input type="checkbox" id="cc-float">浮時</label>
+        <label class="chk" for="cc-float"><input type="checkbox" id="cc-float">浮時（總浮時）</label>
+        <label class="chk" for="cc-ff"><input type="checkbox" id="cc-ff">自由浮時</label>
+        <label class="chk" for="cc-ls"><input type="checkbox" id="cc-ls">最晚開始</label>
+        <label class="chk" for="cc-lf"><input type="checkbox" id="cc-lf">最晚完成</label>
+        <label class="chk" for="cc-con"><input type="checkbox" id="cc-con">限制／截止日</label>
         <label class="chk" for="cc-owner"><input type="checkbox" id="cc-owner">負責人／廠商</label>
         <label class="chk" for="cc-note"><input type="checkbox" id="cc-note">備註</label>
         <div class="colbtns"><button id="ccAll">全部顯示</button><button id="ccNone">只留工項</button></div>
@@ -371,6 +391,7 @@ table.cm td.sub{width:44px;min-width:44px;font-weight:700}
         <div class="mrow"><button id="bPdf" style="flex:1">匯出 PDF</button>
           <select id="pdfSize" aria-label="PDF 紙張大小" title="PDF 紙張大小（橫式）" style="font:inherit;font-size:13px;color:var(--ink);background:var(--surface);border:1px solid var(--grid-strong);border-radius:4px;padding:4px 6px"><option value="a3">A3</option><option value="a4">A4</option></select></div>
         <button id="bXlsx">匯出 Excel</button>
+        <button id="bMsp" title="匯出成 Microsoft Project 可開啟的 XML 檔（檔案 → 開啟 → 選 XML 格式）">匯出 MS Project (.xml)</button>
         <div class="msep"></div>
         <button id="bShareLink" title="產生免伺服器的唯讀分享連結（資料壓縮在網址中）">複製唯讀分享連結</button>
         <button id="bCopyReport" title="依資料日期與落後分析產生可貼入週報／月報的文字">複製進度檢討摘要</button>
@@ -396,6 +417,7 @@ table.cm td.sub{width:44px;min-width:44px;font-weight:700}
     </div>
     <div class="f-right">
       <button id="bDelayRpt" class="warn-pill" hidden title="查看進度落後影響度排行與檢討摘要"></button>
+      <button id="bResched" title="把資料日期前還沒做完的部分順延到資料日期之後，重新推算預測完工日（可復原）">重排未完成工項</button>
       <button id="bJumpSd" title="甘特圖水平捲動到資料日期線">跳至資料日</button>
       <button id="bJumpNow" title="甘特圖水平捲動到今天">今天</button>
       <div class="mob-bar" id="mobBar">
@@ -465,6 +487,23 @@ table.cm td.sub{width:44px;min-width:44px;font-weight:700}
       <div class="addrec">
         <label class="field" for="shSigns" style="flex:1 1 240px">核章欄（用逗號分隔，最多 8 格）<input id="shSigns" data-sh="signs" type="text" style="width:100%" placeholder="例：製表,工地主任,專任工程人員,監造單位,主辦機關"></label>
       </div>
+    </div>
+  </div>
+</div>
+<div id="conDlg" role="dialog" aria-label="限制條件與截止日">
+  <div class="dlg-card">
+    <div class="dlg-head"><h2 id="conTitle">限制條件與截止日</h2></div>
+    <div class="dlg-body">
+      <label class="frow" for="conType"><span>限制條件</span><select id="conType">
+        <option value="">越早越好（無限制）</option>
+        <option value="SNET">不得早於此日開始（交地、到貨）</option>
+        <option value="FNLT">不得晚於此日完成（查核點）</option>
+        <option value="MSO">必須於此日開始</option>
+        <option value="MFO">必須於此日完成</option></select></label>
+      <label class="frow" for="conDate"><span>限制日期</span><input id="conDate" type="date"></label>
+      <label class="frow" for="dlDate"><span>截止日</span><input id="dlDate" type="date"></label>
+      <p id="conHint" style="margin:0 0 12px;color:var(--muted)">限制條件會改變排程；截止日只在圖上標箭頭，排程超過時亮紅色，不會卡住排程。</p>
+      <div style="display:flex;gap:8px;justify-content:flex-end"><button id="conClear">清除</button><button id="conCancel">取消</button><button id="conOk" class="primary">套用</button></div>
     </div>
   </div>
 </div>
@@ -564,7 +603,7 @@ const n2d=n=>new Date(n*DAY).toISOString().slice(0,10);
 const fmt=n=>{const d=new Date(n*DAY);return d.getUTCFullYear()+"/"+(d.getUTCMonth()+1)+"/"+d.getUTCDate()};
 const fmtS=n=>{const d=new Date(n*DAY);return (d.getUTCMonth()+1)+"/"+d.getUTCDate()};
 const num=(v,dp=2)=>(Math.round(v*Math.pow(10,dp))/Math.pow(10,dp)).toFixed(dp);
-const CK=["dur","weight","amount","start","end","pred","pct","float","owner","note"],CW=[58,58,96,106,106,68,52,44,86,130];
+const CK=["dur","weight","amount","start","end","pred","pct","float","ff","ls","lf","con","owner","note"],CW=[58,58,96,106,106,68,52,44,44,96,96,128,86,130];
 const money=v=>Math.round(v||0).toLocaleString("en-US");
 const todayNum=()=>{const n=new Date();return Math.round(Date.UTC(n.getFullYear(),n.getMonth(),n.getDate())/DAY)};
 // 日期可打 2026/4/30、2026-4-30、民國 115/4/30，或只打 4/30（沿用原本的年份）
@@ -576,7 +615,8 @@ function parseDate(txt,ref){let raw=String(txt).trim();
   if(p.length===3)[y,m,d]=p;else if(p.length===2){y=new Date(ref*DAY).getUTCFullYear();[m,d]=p}else return null;
   if(y<1000)y+=1911;const t=new Date(Date.UTC(y,m-1,d));
   if(y<1990||y>2200||t.getUTCMonth()!==m-1||t.getUTCDate()!==d)return null;return t.toISOString().slice(0,10)}
-const OPT_COLS=new Set(["amount","owner","note"]);
+const OPT_COLS=new Set(["amount","owner","note","ff","ls","lf","con"]);
+const CON_T={SNET:"不早於",FNLT:"不晚於",MSO:"必須開始",MFO:"必須完成"};
 const defCols=v=>Object.fromEntries(CK.map(k=>[k,OPT_COLS.has(k)?v==="all":v!==false]));
 // 依大項分類時的顏色：[工項, 摘要列（同色系較深）]
 const PHASE=[["#3c93b8","#1f5f7c"],["#5aa469","#2f6b3d"],["#d9952b","#8f5d0f"],["#8a78cf","#4f3f96"],["#cf6a98","#8c3660"],["#7d8fa1","#46586a"]];
@@ -634,6 +674,7 @@ function sanitize(o){
   let mx=0;
   st.tasks=o.tasks.map((t,i)=>{const id=Number.isInteger(t.id)?t.id:i+1;mx=Math.max(mx,id);
     return {id,name:String(t.name==null?"":t.name),level:Math.max(0,parseInt(t.level)||0),start:isNaN(d2n(t.start))?st.statusDate:t.start,dur:Math.max(0,Math.round(+t.dur||0)),weight:Math.max(0,+t.weight||0),pct:Math.min(100,Math.max(0,+t.pct||0)),tail:Math.max(0,Math.round(+t.tail||0)),lead:Math.max(0,Math.round(+t.lead||0)),hidden:!!t.hidden,collapsed:!!t.collapsed,calDay:!!t.calDay,owner:String(t.owner||""),note:String(t.note||""),amount:Math.max(0,+t.amount||0),amtIn:+t.amtIn>0?+t.amtIn:undefined,
+      con:t.con&&CON_T[t.con.type]&&!isNaN(d2n(t.con.date))?{type:t.con.type,date:t.con.date}:undefined,dl:t.dl&&!isNaN(d2n(t.dl))?t.dl:undefined,
       preds:(Array.isArray(t.preds)?t.preds:[]).filter(p=>p&&Number.isInteger(p.id)).map(p=>({id:p.id,type:["FS","SS","FF","SF"].includes(p.type)?p.type:"FS",lag:Math.round(+p.lag||0)}))}});
   st.actuals=(Array.isArray(o.actuals)?o.actuals:[]).filter(a=>a&&!isNaN(d2n(a.date))).map(a=>({date:a.date,pct:Math.min(100,Math.max(0,+a.pct||0))}));
   st.cal=o.cal&&typeof o.cal==="object"?{on:!!o.cal.on,plain:!!o.cal.plain,free:!!o.cal.free,sunday:o.cal.sunday!==false,start:isNaN(d2n(o.cal.start))?undefined:o.cal.start,off:(Array.isArray(o.cal.off)?o.cal.off:[]).filter(r=>r&&!isNaN(d2n(r.s))&&!isNaN(d2n(r.e))).map(r=>({s:r.s,e:r.e,note:String(r.note||"")})),marks:(Array.isArray(o.cal.marks)?o.cal.marks:[]).filter(r=>r&&!isNaN(d2n(r.d))&&r.note).map(r=>Object.assign({d:r.d,note:String(r.note)},typeof r.show==="boolean"?{show:r.show}:{}))}:null;
@@ -757,6 +798,12 @@ function compute(st){
           l.v=v;if(v>es)es=v}
         c.oes=es;c.links.forEach(l=>l.driving=l.v===es)}
       else c.oes=cal.ord(Math.max(d2n(T[i].start),cs));
+      // 限制條件：不得早於（SNET）往後推；必須開始／完成（MSO／MFO）直接釘住，前置排不進去時記下來提醒
+      {const cn=T[i].con,cnD=cn?d2n(cn.date):NaN;c.conBreak=false;
+        if(cn&&!isNaN(cnD)&&cn.type!=="FNLT"){const linked=c.links.length?c.oes:null,oS=cal.ord(cnD),oF=cal.ord(cnD+1);
+          const want=cn.type==="MFO"?(cal.free?(cd?oF-dur:cal.back(oF,dur,tail)):(cd&&!cal.real?cal.ord(cal.day(oF)-dur):oF-dur)):oS;
+          if(cn.type==="SNET")c.oes=Math.max(c.oes,want);else{c.conBreak=linked!=null&&linked>want;c.oes=want}
+          c.links.forEach(l=>l.driving=l.v===c.oes)}}
       if(cd&&cal.free)c.oef=c.oes+dur;
       else if(cd&&!cal.real){const esDay=cal.day(c.oes);c.oef=dur>0?cal.ord(esDay+dur):c.oes}
       else c.oef=c.oes+cal.len(c.oes,dur,tail);
@@ -770,9 +817,15 @@ function compute(st){
         if(cal.free){const xcd=!!T[s.to].calDay;const b=xcd?(s.type==="FS"||s.type==="SS"?x.ols:x.olf)-s.lag:cal.cday(cal.cnt(s.type==="FS"||s.type==="SS"?x.ols:x.olf)-s.lag);v=s.type==="FS"||s.type==="FF"?b:b+(cd?dur:cal.len(b,dur,tl))}
         else v=s.type==="FS"?x.ols-s.lag:s.type==="SS"?x.ols-s.lag+L:s.type==="FF"?x.olf-s.lag:x.olf-s.lag+L;
         if(v<lf)lf=v}
+      {const cn=T[i].con,cnD=cn?d2n(cn.date):NaN;if(cn&&!isNaN(cnD)&&(cn.type==="FNLT"||cn.type==="MFO"))lf=Math.min(lf,cal.ord(cnD+1))}
       c.olf=lf;c.ols=cal.free?(cd?lf-dur:cal.back(lf,dur,tl)):(cd&&!cal.real?cal.ord(cal.day(lf)-dur):lf-L);
       c.float=cal.free?(cd?lf-c.oef:cal.cnt(lf)-cal.cnt(c.oef)):lf-c.oef;c.crit=c.float<=0;c.w=T[i].weight;c.pct=T[i].pct;c.dur=dur;c.calDay=cd;
       c.es=cal.day(c.oes);c.ef=cd?(c.es+dur):(cal.real?c.oef:(dur>0?cal.day(c.oef-1)+1:c.es));
+      // 最晚開始／完成（實際日期）與自由浮時（延後幾天不會動到任何後續工項）
+      c.ls=cal.day(c.ols);c.lf=cd?(c.ls+dur):(cal.real?c.olf:(dur>0?cal.day(c.olf-1)+1:c.ls));
+      {let ff=Infinity;for(const sc of c.succ){const x=C[sc.to];for(const l of x.links)if(l.from===i&&l.v!=null){const g=cal.free&&!T[sc.to].calDay?cal.cnt(x.oes)-cal.cnt(l.v):x.oes-l.v;if(g<ff)ff=g}}
+        c.ff=Math.max(0,ff===Infinity?c.float:Math.min(ff,c.float))}
+      {const cn=T[i].con,cnD=cn?d2n(cn.date):NaN;c.conLate=cn&&!isNaN(cnD)&&(cn.type==="FNLT"||cn.type==="MFO")?Math.max(0,Math.max(c.es,c.ef-1)-cnD):0}
       pe=Math.max(pe,c.ef);ps=Math.min(ps,c.es)}
     // 摘要列彙總
     for(let i=n-1;i>=0;i--){const c=C[i];
@@ -781,7 +834,7 @@ function compute(st){
       const p=c.parent;if(p>=0){const P=C[p];
         P.es=P.es===undefined?c.es:Math.min(P.es,c.es);P.ef=P.ef===undefined?c.ef:Math.max(P.ef,c.ef);
         P.amt=(P.amt||0)+(c.amt||0);P.w=(P.w||0)+c.w;P.wd=(P.wd||0)+c.wd;P.dd=(P.dd||0)+c.dd;P.pd=(P.pd||0)+c.pd}}
-    C.forEach(c=>{if(c.w===undefined)c.w=0});
+    C.forEach((c,i)=>{if(c.w===undefined)c.w=0;const d=T[i].dl?d2n(T[i].dl):NaN;c.dl=isNaN(d)?null:d;c.dlLate=c.dl==null?0:Math.max(0,Math.max(c.es,c.ef-1)-c.dl)});
     // 顯示用權重：各項四捨五入到小數兩位後，把尾差併到權重最大的一項，讓合計剛好 100.00
     {let tot=0,sum2=0,big=-1;for(let i=0;i<n;i++)if(!C[i].summary){tot+=C[i].w;C[i].wDisp=Math.round(C[i].w*100)/100;sum2+=C[i].wDisp;if(big<0||C[i].w>C[big].w)big=i}
       if(big>=0&&Math.abs(tot-100)<0.005){const d=Math.round((100-sum2)*100)/100;if(Math.abs(d)<=0.5)C[big].wDisp=Math.round((C[big].wDisp+d)*100)/100}
@@ -801,7 +854,8 @@ function compute(st){
       c.expPct=exp;c.behind=exp>=1&&gap<-0.5;c.impact=W?((exp-c.pct)*c.w/W):0;
       if(c.behind)delays.push({i,id:T[i].id,name:T[i].name,exp,pct:c.pct,gap,impact:c.impact,w:c.w,crit:c.crit,es:c.es,ef:c.ef,owner:T[i].owner||""})}
     delays.sort((a,b)=>b.impact-a.impact||a.gap-b.gap);
-    const m={byAmt,amtTotal,amtWarn,priceBase,C,cal,ps,pe,W,leaves,delays,cycle,sd,durTotal:cal.cnt(pe)-cal.cnt(ps),actualNow:W?wd/W:0,critN:order.filter(i=>C[i].crit).length};
+    const conWarn=[];C.forEach((c,i)=>{if(c.dlLate>0)conWarn.push({i,t:"超過截止日 "+c.dlLate+" 天"});if(!c.summary&&c.conLate>0)conWarn.push({i,t:"超過「"+CON_T[T[i].con.type]+"」限制 "+c.conLate+" 天"});if(!c.summary&&c.conBreak)conWarn.push({i,t:"前置工項排不進「"+CON_T[T[i].con.type]+"」的日期"})});
+    const m={conWarn,byAmt,amtTotal,amtWarn,priceBase,C,cal,ps,pe,W,leaves,delays,cycle,sd,durTotal:cal.cnt(pe)-cal.cnt(ps),actualNow:W?wd/W:0,critN:order.filter(i=>C[i].crit).length};
     // 時間軸範圍：整月（也納入基準線範圍與今天線）
     let lo=ps,hi=pe-1;
     const a=st.actuals.map(r=>d2n(r.date)).sort((x,y)=>x-y);
@@ -867,7 +921,8 @@ function visMask(forExport){let cut=Infinity;const base=S.tasks.map((t,i)=>{if(t
     if(matchF){ok[i]=true;let p=c.parent;while(p>=0){if(base[p])ok[p]=true;p=M.C[p].parent}}});
   return ok}
 function rows(forExport){let phase=-1;const vis=visMask(forExport);const r=S.show.root===false?[]:[{root:true,name:S.name,level:-1,es:M.ps,ef:M.pe,summary:true,w:M.W,amt:M.amtTotal,pct:M.actualNow,dur:M.cal.plain?M.pe-M.ps:M.durTotal}];
-  S.tasks.forEach((t,i)=>{if(t.level===0)phase++;if(!vis[i])return;const c=M.C[i];r.push({phase,i,id:t.id,name:t.name,level:t.level,es:c.es,ef:c.ef,summary:c.summary,crit:c.crit,amt:c.amt||0,w:c.wDisp,pct:c.pct,dur:c.dur,float:c.float,links:c.links,calDay:!!t.calDay,behind:!!c.behind,owner:t.owner||"",note:t.note||""})});return r}
+  S.tasks.forEach((t,i)=>{if(t.level===0)phase++;if(!vis[i])return;const c=M.C[i];r.push({phase,i,id:t.id,name:t.name,level:t.level,es:c.es,ef:c.ef,summary:c.summary,crit:c.crit,amt:c.amt||0,w:c.wDisp,pct:c.pct,dur:c.dur,float:c.float,ff:c.summary?null:c.ff,ls:c.summary?null:c.ls,lf:c.summary?null:c.lf,con:c.summary?null:t.con||null,conBad:!c.summary&&(c.conLate>0||c.conBreak),dl:c.dl,dlLate:c.dlLate,links:c.links,calDay:!!t.calDay,behind:!!c.behind,owner:t.owner||"",note:t.note||""})});return r}
+const conText=(t,c)=>[!c.summary&&t.con?CON_T[t.con.type]+" "+fmtS(d2n(t.con.date)):"",c.dl!=null?"截止 "+fmtS(c.dl):""].filter(Boolean).join("；");
 function legendItems(P){const mode=S.barMode||"crit",L=[];
   if(mode==="phase"){let k=0;S.tasks.forEach(t=>{if(t.level===0){if(k<8)L.push([PHASE[k%PHASE.length][0],t.name.length>12?t.name.slice(0,12)+"…":t.name,"bar"]);k++}});
     if(S.show.crit)L.push([P.surface,"要徑（紅框）","bar",P.crit])}
@@ -878,6 +933,9 @@ function legendItems(P){const mode=S.barMode||"crit",L=[];
   if(S.show.curve){L.push([P.plan,"預定進度","line"],[P.actual,"實際進度","line"]);if(S.baseline&&S.show.baseline!==false)L.push(["#64748b","基準曲線","dash"])}
   if(S.show.today!==false)L.push([P.today,"資料日期 "+fmt(M.sd),"dash"]);
   if(S.show.now)L.push(["#7c3aed","今天 "+fmt(todayNum()),"dash"]);
+  if(S.show.pline)L.push([P.today,"進度線（落後往左折）","line"]);
+  if(S.show.slack)L.push([P.muted,"浮時","line"]);
+  if(S.show.con!==false&&M.C.some(c=>c.dl!=null))L.push([P.today,"▼ 截止日（超過為紅色）","none"]);
   if(M.cal.on)L.push([P.muted,"不計工期期間","off"]);return L}
 function footBuckets(MON,T0,T1){
   const unit=S.unit||"month",fm=S.footMode||"auto";
@@ -991,7 +1049,23 @@ function chartSvg(P,ppd,show,opt){opt=opt||{};
       if(show.dates)parts.push(fmtS(Math.max(r.es,r.ef-1)));
       if(parts.length){const txt=parts.join(" · "),tw=[...txt].reduce((a,ch)=>a+(ch.charCodeAt(0)>255?9.8:5.6),0);
         const tx=Math.max(x2,x1+(r.ef<=r.es?8:0))+extraOff;
-        s+=`<rect x="${f(tx-2)}" y="${y+9}" width="${f(tw+4)}" height="12" rx="2" fill="${P.bg}" fill-opacity=".86" pointer-events="none"/><text x="${f(tx)}" y="${y+18}" font-size="9.5" fill="${P.muted}" pointer-events="none">${esc(txt)}</text>`}}});
+        s+=`<rect x="${f(tx-2)}" y="${y+9}" width="${f(tw+4)}" height="12" rx="2" fill="${P.bg}" fill-opacity=".86" pointer-events="none"/><text x="${f(tx)}" y="${y+18}" font-size="9.5" fill="${P.muted}" pointer-events="none">${esc(txt)}</text>`}
+      // 浮時條：從完成日畫到最晚完成日
+      if(show.slack&&r.float>0&&r.lf>r.ef){const a=x2,b=X(r.lf),my=barY+barH/2;
+        s+=`<path d="M${f(a)} ${my}H${f(b)}M${f(b)} ${my-4}v8" fill="none" stroke="${P.muted}" stroke-width="1.6" pointer-events="none"/>`}
+      // 限制條件標記：開始類畫在限制日當天左緣，完成類畫在限制日右緣
+      if(show.con!==false&&r.con){const cd0=d2n(r.con.date),fin=r.con.type==="FNLT"||r.con.type==="MFO",cx=X(fin?cd0+1:cd0),cc=r.conBad?P.crit:P.ink,dir=fin?-1:1;
+        if(cd0>=T0&&cd0<T1)s+=`<path d="M${f(cx)} ${y+3}V${y+RH-4}M${f(cx)} ${y+3}h${dir*5}${r.con.type[0]==="M"?`M${f(cx)} ${y+RH-4}h${dir*5}`:""}" fill="none" stroke="${cc}" stroke-width="1.8" pointer-events="none"/>`}}
+    // 截止日箭頭：準時為綠色，超過為紅色
+    if(show.con!==false&&!r.root&&r.dl!=null&&r.dl>=T0&&r.dl<T1){const dx=X(r.dl+1),cc=r.dlLate>0?P.crit:P.today;
+      s+=`<path d="M${f(dx)} ${y+RH-5}l-4.5 -7h3v-7h3v7h3z" fill="${cc}" stroke="${P.bg}" stroke-width=".8" pointer-events="none"/>`}});
+  // 進度線：在資料日期由上往下畫，進行中或該開始而未完成的工項折到它實際做到的位置
+  if(show.pline&&M.sd>=T0&&M.sd<T1){const x0=X(M.sd+1);let d=`M${f(x0)} ${HH}`,dots="";
+    Rw.forEach((r,k)=>{const y=HH+k*RH;
+      if(!r.summary&&r.ef>r.es&&r.pct<100&&(r.pct>0||r.es<=M.sd)){const px=X(r.es+(r.ef-r.es)*r.pct/100);
+        d+=`L${f(x0)} ${y+1}L${f(px)} ${y+RH/2}L${f(x0)} ${y+RH-1}`;dots+=`<circle cx="${f(px)}" cy="${y+RH/2}" r="2.6" fill="${P.today}" stroke="${P.bg}" stroke-width=".8"/>`}});
+    d+=`L${f(x0)} ${HH+bodyH}`;
+    s+=`<g pointer-events="none"><path d="${d}" fill="none" stroke="${P.today}" stroke-width="1.8" stroke-linejoin="round"/>${dots}</g>`}
   // 預定、基準、實際曲線
   if(show.curve&&M.W){
     if(hasBl&&S.baseline.curve.length>1){
@@ -1022,6 +1096,7 @@ function syncSelUi(){
   const has=ix(selId)>=0,mc=selIds.size;
   ["bDel","bOut","bIn","bUp","bDown"].forEach(id=>{const el=$(id);if(el)el.disabled=!has&&!mc});
   const t=has?T()[ix(selId)]:null,isSum=has&&M.C[ix(selId)].summary;
+  if($("bCon"))$("bCon").disabled=!has;
   const cdBtn=$("bCalDay");
   if(cdBtn){cdBtn.disabled=!has||isSum;cdBtn.classList.toggle("active-pill",!!(t&&t.calDay&&!isSum))}
   const bb=$("batchBar");
@@ -1040,16 +1115,16 @@ function render(){
   const L=$("left"),cols=S.cols||(S.cols=defCols());
   CK.forEach(k=>{L.classList.toggle("h-"+k,!cols[k]);const el=$("cc-"+k);if(el)el.checked=!!cols[k]});
   L.style.setProperty("--cols","34px "+(S.nameW||220)+"px "+CK.map((k,i)=>cols[k]?CW[i]+"px":"").join(" "));
-  let h=`<div class="lhead" style="height:${HH}px"><div>項次</div><div style="position:relative">工項<i class="rz" id="nameRz" title="拖曳調整工項欄寬度"></i></div><div class="x">工期<br>(天)</div><div class="x">權重%</div><div class="x">金額</div><div class="x">開始日期</div><div class="x">完成日期</div><div class="x">前置</div><div class="x">完成%</div><div class="x">浮時</div><div class="x">負責人</div><div class="x">備註</div></div>`;
+  let h=`<div class="lhead" style="height:${HH}px"><div>項次</div><div style="position:relative">工項<i class="rz" id="nameRz" title="拖曳調整工項欄寬度"></i></div><div class="x">工期<br>(天)</div><div class="x">權重%</div><div class="x">金額</div><div class="x">開始日期</div><div class="x">完成日期</div><div class="x">前置</div><div class="x">完成%</div><div class="x">浮時</div><div class="x">自由<br>浮時</div><div class="x">最晚開始</div><div class="x">最晚完成</div><div class="x">限制／截止日</div><div class="x">負責人</div><div class="x">備註</div></div>`;
   const wOk=Math.abs(M.W-100)<0.005,byAmt=M.byAmt;
-  if(S.show.root!==false)h+=`<div class="row root"><div class="no">0</div><div><span class="ro" title="${esc(S.name)}">${esc(S.name)}</span></div><div class="x r"><span class="ro">${M.cal.plain?M.pe-M.ps:M.durTotal}</span></div><div class="x r"><span class="ro${wOk?"":" warn"}">${num(M.W)}</span></div><div class="x r"><span class="ro">${M.amtTotal?money(M.amtTotal):""}</span></div><div class="x"><span class="ro">${fmt(M.ps)}</span></div><div class="x"><span class="ro">${fmt(M.pe-1)}</span></div><div class="x"></div><div class="x r"><span class="ro">${num(M.actualNow,1)}</span></div><div class="x"></div><div class="x"></div><div class="x"></div></div>`;
+  if(S.show.root!==false)h+=`<div class="row root"><div class="no">0</div><div><span class="ro" title="${esc(S.name)}">${esc(S.name)}</span></div><div class="x r"><span class="ro">${M.cal.plain?M.pe-M.ps:M.durTotal}</span></div><div class="x r"><span class="ro${wOk?"":" warn"}">${num(M.W)}</span></div><div class="x r"><span class="ro">${M.amtTotal?money(M.amtTotal):""}</span></div><div class="x"><span class="ro">${fmt(M.ps)}</span></div><div class="x"><span class="ro">${fmt(M.pe-1)}</span></div><div class="x"></div><div class="x r"><span class="ro">${num(M.actualNow,1)}</span></div><div class="x"></div><div class="x"></div><div class="x"></div><div class="x"></div><div class="x"></div><div class="x"></div><div class="x"></div></div>`;
   const vis=visMask(false);
   S.tasks.forEach((t,i)=>{if(!vis[i])return;const c=M.C[i],id=t.id,pad=6+t.level*14,isMs=!c.summary&&c.dur===0;
     const cls="row"+(c.summary?" sum":"")+(c.crit&&S.show.crit?" is-crit":"")+(id===selId?" sel":"")+(selIds.has(id)?" multi-sel":"")+(c.behind?" is-behind":"")+(isMs?" is-ms":"");
     h+=`<div class="${cls}" data-id="${id}"><div class="no" draggable="true" title="點選此列；按住拖曳可排序；Ctrl/Cmd 可多選，Shift 可連選">${i+1}</div>`;
     h+=`<div>${c.summary?`<button class="tw" id="tw-${id}" data-tw="${id}" style="margin-left:${pad-4}px" title="${t.collapsed?"展開底下的工項":"收合底下的工項"}" aria-label="${t.collapsed?"展開":"收合"}">${t.collapsed?"▸":"▾"}</button>`:(isMs?`<span class="ms-tag" style="margin-left:${pad+2}px" title="0 天里程碑">◆</span>`:"")}<input id="f-${id}-name" data-f="name" type="text" value="${esc(t.name)}" style="padding-left:${c.summary?2:isMs?2:pad+16}px" aria-label="工項名稱"></div>`;
     if(c.summary){
-      h+=`<div class="x r"><span class="ro">${c.dur}</span></div><div class="x r"><span class="ro">${num(c.wDisp)}</span></div><div class="x r"><span class="ro">${c.amt?money(c.amt):""}</span></div><div class="x"><span class="ro">${fmt(c.es)}</span></div><div class="x"><span class="ro">${fmt(Math.max(c.es,c.ef-1))}</span></div><div class="x"></div><div class="x r"><span class="ro">${num(c.pct,0)}</span></div><div class="x"></div><div class="x"></div><div class="x"></div>`;
+      h+=`<div class="x r"><span class="ro">${c.dur}</span></div><div class="x r"><span class="ro">${num(c.wDisp)}</span></div><div class="x r"><span class="ro">${c.amt?money(c.amt):""}</span></div><div class="x"><span class="ro">${fmt(c.es)}</span></div><div class="x"><span class="ro">${fmt(Math.max(c.es,c.ef-1))}</span></div><div class="x"></div><div class="x r"><span class="ro">${num(c.pct,0)}</span></div><div class="x"></div><div class="x"></div><div class="x"></div><div class="x"></div><div class="x"><button class="con-cell${c.dlLate>0?" late":c.dl==null?" empty":""}" data-con="${id}" title="設定這個大項的截止日">${esc(conText(t,c))||"＋"}</button></div><div class="x"></div><div class="x"></div>`;
     }else{
       h+=`<div class="x"><input id="f-${id}-dur" data-f="dur" type="number" min="0" step="1" value="${t.dur}" aria-label="工期">${t.calDay?`<span class="cal-tag" data-caltoggle="${id}" title="此工項以連續日曆天計算（不扣不計工期日），點擊可切回工期管理表">曆</span>`:""}</div>`;
       h+=`<div class="x"><input id="f-${id}-weight" data-f="weight" type="text" inputmode="decimal" autocomplete="off" style="text-align:right${byAmt?";color:var(--muted);font-style:italic":""}" title="${byAmt?"依金額自動換算（實際值 "+(+num(t.weight,4))+"）；直接輸入數字會改成自行填寫權重":"實際值 "+(+num(t.weight,6))+"，顯示到小數兩位"}" value="${num(byAmt?c.wDisp:t.weight)}" aria-label="權重"></div>`;
@@ -1059,6 +1134,8 @@ function render(){
       h+=`<div class="x"><input id="f-${id}-pred" data-f="pred" type="text"${predErr&&predErr.id===id?` class="err" title="${esc(predErr.msg)}" value="${esc(predErr.text)}"`:` value="${esc(predText(t))}"`} aria-label="前置工項"></div>`;
       h+=`<div class="x pct-cell"><input id="f-${id}-pct" data-f="pct" type="number" min="0" max="100" step="1" value="${t.pct}" title="${c.behind?"資料日應達 "+num(c.expPct,1)+"%，目前落後 "+num(c.expPct-c.pct,1)+"%":""}" aria-label="完成百分比"></div>`;
       h+=`<div class="x r fl${c.float<=0?" zero":""}"><span class="ro">${c.float}</span></div>`;
+      h+=`<div class="x r"><span class="ro">${c.ff}</span></div><div class="x"><span class="ro">${fmt(c.ls)}</span></div><div class="x"><span class="ro">${fmt(Math.max(c.ls,c.lf-1))}</span></div>`;
+      h+=`<div class="x"><button class="con-cell${c.conLate>0||c.conBreak||c.dlLate>0?" late":!t.con&&c.dl==null?" empty":""}" data-con="${id}" title="設定限制條件與截止日">${esc(conText(t,c))||"＋"}</button></div>`;
       h+=`<div class="x"><input id="f-${id}-owner" data-f="owner" type="text" value="${esc(t.owner||"")}" placeholder="廠商／負責人" aria-label="負責人"></div>`;
       h+=`<div class="x"><input id="f-${id}-note" data-f="note" type="text" value="${esc(t.note||"")}" placeholder="備註" aria-label="備註"></div>`;
     }
@@ -1079,6 +1156,7 @@ function render(){
   if(dr){dr.hidden=!M.delays.length;if(M.delays.length)dr.textContent="⚠ 落後預警（"+M.delays.length+" 項）"}
   // 提醒列（含防呆檢查）
   let nt="";
+  if(M.conWarn.length)nt+=`<div class="note warnbar">有 ${M.conWarn.length} 處超過限制條件或截止日：${esc(M.conWarn.slice(0,4).map(w=>(w.i+1)+". "+S.tasks[w.i].name+"（"+w.t+"）").join("、"))}${M.conWarn.length>4?"…":""}</div>`;
   if(M.deadline!=null&&M.late>0)nt+=`<div class="note warnbar">排出來的完工日 ${fmt(M.pe-1)} 超過完工期限 ${fmt(M.deadline)}，晚 ${M.late} 個日曆天${M.cal.on?"（計入工期 "+M.lateOrd+" 天）":""}${M.limDays?"；總工期 "+M.durTotal+" 天，契約工期 "+M.limDays+" 天":""}。請縮短要徑上的工項，或確認工期管理表與期限設定。</div>`;
   { // 備份提醒：超過 3 天沒存檔、而且之後有修改過
     const e=entry();if(!sharePreview&&e&&e.mod&&e.mod>(e.saved||0)&&Date.now()-(e.saved||e.created||e.mod)>3*864e5)nt+=`<div class="note">這個專案已經 ${Math.floor((Date.now()-(e.saved||e.created))/864e5)} 天沒有存檔備份，資料目前只存在這台電腦的瀏覽器裡。<button id="bSaveNow">立即存檔</button></div>`}
@@ -1097,7 +1175,7 @@ function render(){
   if(amtBad)nt+=`<div class="note warnbar">各工項金額合計 ${money(M.amtTotal)} 元，和計算基準（總價 − 職業安全衛生費 − 品質作業管制費 − 稅金 − 利潤及其他費用）${money(M.priceBase)} 元差 ${money(Math.abs(M.priceBase-M.amtTotal))} 元，所以權重合計是 ${num(M.W)}%。<button id="bWtOpen">開啟權重計算</button></div>`;
   if(!wOk&&S.tasks.length&&!M.byAmt)nt+=`<div class="note warnbar">權重合計 ${num(M.W)}%，應為 100%。<button id="bNorm">按比例調整為 100%</button></div>`;
   $("notes").innerHTML=nt;
-  $("legend").innerHTML=legendItems(P).map(g=>g[2]==="bar"?`<span><i class="lg-bar" style="background:${g[0]}${g[3]?";box-shadow:0 0 0 2px "+g[3]:""}"></i>${esc(g[1])}</span>`:g[2]==="done"?`<span><i class="lg-bar" style="background:linear-gradient(${g[0]} 0 0) center/100% 4px no-repeat,${P.grid}"></i>${esc(g[1])}</span>`:g[2]==="off"?`<span><i class="lg-bar" style="background:${g[0]};opacity:.3;height:12px"></i>${esc(g[1])}</span>`:`<span><i class="lg-line" style="border-color:${g[0]}${g[2]==="dash"?";border-top-style:dashed":""}"></i>${esc(g[1])}</span>`).join("");
+  $("legend").innerHTML=legendItems(P).map(g=>g[2]==="none"?`<span>${esc(g[1])}</span>`:g[2]==="bar"?`<span><i class="lg-bar" style="background:${g[0]}${g[3]?";box-shadow:0 0 0 2px "+g[3]:""}"></i>${esc(g[1])}</span>`:g[2]==="done"?`<span><i class="lg-bar" style="background:linear-gradient(${g[0]} 0 0) center/100% 4px no-repeat,${P.grid}"></i>${esc(g[1])}</span>`:g[2]==="off"?`<span><i class="lg-bar" style="background:${g[0]};opacity:.3;height:12px"></i>${esc(g[1])}</span>`:`<span><i class="lg-line" style="border-color:${g[0]}${g[2]==="dash"?";border-top-style:dashed":""}"></i>${esc(g[1])}</span>`).join("");
   $("barMode").value=S.barMode||"crit";$("barLabel").value=S.barLabel||"none";$("footMode").value=S.footMode||"auto";$("unitSel").value=S.unit||"month";
   syncSelUi();
   $("bColl").textContent=S.tasks.some((t,i)=>M.C[i].summary&&!t.collapsed)||!S.tasks.some((t,i)=>M.C[i].summary)?"全部收合":"全部展開";
@@ -1117,7 +1195,7 @@ function render(){
   const ps=$("projSel");ps.innerHTML=live().map(p=>`<option value="${p.id}">${esc(p.name||"未命名工程")}</option>`).join("");if(!sharePreview)ps.value=pid;
   $("shareBar").hidden=!sharePreview;
   if($("statusDate")!==document.activeElement)$("statusDate").value=S.statusDate;if(!$("recDate").value)$("recDate").value=S.statusDate;
-  $("cCrit").checked=S.show.crit;$("cLinks").checked=S.show.links;$("cCurve").checked=S.show.curve;$("cBase").checked=S.show.baseline!==false;$("cDates").checked=S.show.dates;$("cDone").checked=!!S.show.done;$("cToday").checked=S.show.today!==false;$("cNow").checked=!!S.show.now;$("cLimit").checked=S.show.limit!==false;$("cMarks").checked=S.show.marks!==false;
+  $("cCrit").checked=S.show.crit;$("cLinks").checked=S.show.links;$("cCurve").checked=S.show.curve;$("cBase").checked=S.show.baseline!==false;$("cDates").checked=S.show.dates;$("cDone").checked=!!S.show.done;$("cToday").checked=S.show.today!==false;$("cNow").checked=!!S.show.now;$("cLimit").checked=S.show.limit!==false;$("cMarks").checked=S.show.marks!==false;$("cSlack").checked=!!S.show.slack;$("cPline").checked=!!S.show.pline;$("cCon").checked=S.show.con!==false;
   $("sheet").classList.toggle("mob-table",mobView==="table");$("sheet").classList.toggle("mob-chart",mobView==="chart");
   if($("rowMenu")) $("rowMenu").open=!!rmOpen;
   if($("colMenu")) $("colMenu").open=!!cmOpen;
@@ -1328,6 +1406,8 @@ $("chart").addEventListener("pointermove",e=>{
   if(barG){const id=+barG.dataset.tipBar,i=ix(id);if(i>=0){const t=T()[i],c=M.C[i],bt=S.baseline&&S.baseline.tasks[id];
     const tags=(c.crit?`<span class="gt-tag crit">要徑</span>`:"")+(t.calDay?`<span class="gt-tag">日曆天</span>`:"")+(!c.summary&&c.dur===0?`<span class="gt-tag">里程碑</span>`:"");
     let body=`<b>${i+1}. ${esc(t.name)}${tags}</b>${fmt(c.es)} ～ ${fmt(Math.max(c.es,c.ef-1))}（工期 ${c.dur} 天）<br>權重 ${num(c.wDisp)}%　完成 ${num(c.pct,0)}%${c.float!=null?"　浮時 "+c.float+" 天":""}`;
+    if(!c.summary)body+=`<br><span class="gt-sub">自由浮時 ${c.ff} 天　最晚 ${fmt(c.ls)} ～ ${fmt(Math.max(c.ls,c.lf-1))}</span>`;
+    {const ct=conText(t,c);if(ct)body+=`<br><span class="${c.conLate>0||c.conBreak||c.dlLate>0?"gt-warn":"gt-sub"}">${esc(ct)}${c.dlLate>0?"（超過截止日 "+c.dlLate+" 天）":""}${c.conLate>0?"（超過限制 "+c.conLate+" 天）":""}${c.conBreak?"（前置工項排不進這個日期）":""}</span>`}
     if(!c.summary&&c.behind)body+=`<br><span class="gt-warn">資料日應達 ${num(c.expPct,1)}%，落後 ${num(c.expPct-c.pct,1)}%（影響總進度 -${num(c.impact)}%）</span>`;
     if(bt){const dd=c.ef-bt.ef;body+=`<br><span class="gt-sub">原核定：${fmt(bt.es)} ～ ${fmt(Math.max(bt.es,bt.ef-1))}（${dd===0?"一致":dd>0?"延後 "+dd+" 天":"提前 "+Math.abs(dd)+" 天"}）</span>`}
     if(t.owner)body+=`<br><span class="gt-sub">負責人：${esc(t.owner)}</span>`;
@@ -1463,7 +1543,7 @@ $("rowList").addEventListener("change",e=>{if(e.target.dataset.root){const v=e.t
 const showAll=()=>mutate(()=>{T().forEach(t=>t.hidden=false);S.show.root=true});
 $("rwAll").onclick=showAll;
 $("rwSel").onclick=()=>{const i=need();if(i<0)return;mutate(()=>{setHidden(i,true);clearSel()})};
-[["cCrit","crit"],["cLinks","links"],["cCurve","curve"],["cBase","baseline"],["cDates","dates"],["cMarks","marks"],["cDone","done"],["cToday","today"],["cNow","now"],["cLimit","limit"]].forEach(([id,k])=>{const el=$(id);if(el)el.onchange=e=>mutate(()=>{S.show[k]=e.target.checked},{noUndo:true})});
+[["cCrit","crit"],["cLinks","links"],["cCurve","curve"],["cBase","baseline"],["cDates","dates"],["cMarks","marks"],["cDone","done"],["cToday","today"],["cNow","now"],["cLimit","limit"],["cSlack","slack"],["cPline","pline"],["cCon","con"]].forEach(([id,k])=>{const el=$(id);if(el)el.onchange=e=>mutate(()=>{S.show[k]=e.target.checked},{noUndo:true})});
 // 搜尋、篩選、快速跳轉、手機視圖與摘要摺疊
 $("fSearch").addEventListener("input",e=>{fQuery=e.target.value;render()});
 $("fPills").addEventListener("click",e=>{const b=e.target.closest("button[data-flt]");if(!b)return;fMode=b.dataset.flt;
@@ -1507,6 +1587,64 @@ function openDelayDlg(){
   h+=`</table></div>`;
   $("delayBody").innerHTML=h;$("delayDlg").classList.add("on")}
 $("bDelayRpt").onclick=openDelayDlg;
+/* ---------- 限制條件與截止日 ---------- */
+let conId=null;
+function openCon(id){const i=ix(id);if(i<0)return;const t=T()[i],sum=M.C[i].summary;conId=id;
+  $("conTitle").textContent=(i+1)+". "+t.name;$("conType").value=!sum&&t.con?t.con.type:"";$("conDate").value=!sum&&t.con?t.con.date:"";$("dlDate").value=t.dl||"";
+  $("conType").disabled=$("conDate").disabled=sum;
+  $("conHint").textContent=sum?"大項只能設截止日；限制條件請設在底下的工項。":"限制條件會改變排程；截止日只在圖上標箭頭，排程超過時亮紅色，不會卡住排程。";
+  $("conDlg").classList.add("on");(sum?$("dlDate"):$("conType")).focus()}
+const closeCon=()=>{$("conDlg").classList.remove("on");conId=null};
+$("bCon").onclick=()=>{const i=need();if(i>=0)openCon(T()[i].id)};
+$("conCancel").onclick=closeCon;
+$("conDlg").addEventListener("mousedown",e=>{if(e.target===$("conDlg"))closeCon()});
+$("conDlg").addEventListener("keydown",e=>{if(e.key==="Escape")closeCon();else if(e.key==="Enter"&&e.target.tagName!=="BUTTON"){e.preventDefault();$("conOk").click()}});
+$("conType").onchange=()=>{if($("conType").value&&!$("conDate").value){const i=ix(conId);if(i>=0){const c=M.C[i],fin=/^(FNLT|MFO)$/.test($("conType").value);$("conDate").value=n2d(fin?Math.max(c.es,c.ef-1):c.es)}}};
+$("conOk").onclick=()=>{const i=ix(conId);if(i<0)return closeCon();const ty=$("conType").value,cd=$("conDate").value,dl=$("dlDate").value;
+  if(ty&&isNaN(d2n(cd))){toast("請填限制日期");$("conDate").focus();return}
+  const pe0=M.pe;mutate(()=>{const t=T()[i];if(!M.C[i].summary){if(ty)t.con={type:ty,date:cd};else delete t.con}if(dl&&!isNaN(d2n(dl)))t.dl=dl;else delete t.dl});
+  const c=M.C[ix(conId)];closeCon();
+  toast(c&&c.conBreak?"已套用，但前置工項排不進這個日期，請檢查前置或限制日期":c&&(c.conLate>0||c.dlLate>0)?"已套用；目前排程超過這個日期 "+Math.max(c.conLate||0,c.dlLate||0)+" 天":"已套用"+(M.pe!==pe0?"；預定完工日 "+fmt(pe0-1)+" → "+fmt(M.pe-1):""))};
+$("conClear").onclick=()=>{const i=ix(conId);if(i<0)return closeCon();mutate(()=>{delete T()[i].con;delete T()[i].dl});closeCon();toast("已清除限制條件與截止日")};
+$("left").addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-con]");if(b){e.preventDefault();openCon(+b.dataset.con)}});
+/* ---------- 重排未完成工項 ---------- */
+// 資料日期前該開始而還沒開始的：順延到資料日期隔天；做到一半而落後的：把剩下的工期接在資料日期之後
+function reschedule(){const sd=M.sd,cal=M.cal,pe0=M.pe;let moved=0,ext=0,skip=0,madeBl=false;const plan=[];
+  S.tasks.forEach((t,i)=>{const c=M.C[i];if(c.summary||t.dur<=0||t.pct>=100||c.es>sd)return;
+    if(t.pct<=0){if(t.con&&t.con.type!=="SNET"){skip++;return}plan.push({i,move:1})}
+    else{const el=t.calDay?sd+1-c.es:cal.pc(sd+1)-cal.pc(c.es),nd=el+Math.ceil(t.dur*(1-t.pct/100));if(nd>t.dur)plan.push({i,dur:nd})}});
+  if(!plan.length){toast(skip?"沒有可重排的工項（"+skip+" 項有「必須／不得晚於」限制，未變動）":"資料日期 "+fmt(sd)+" 之前沒有落後的未完成工項，不需要重排");return}
+  mutate(()=>{if(!S.baseline){S.baseline=makeBaseline("重排前進度");S.show.baseline=true;madeBl=true}
+    const nd=n2d(sd+1);
+    for(const q of plan){const t=S.tasks[q.i];
+      if(q.move){if(M.C[q.i].links.length||t.con)t.con={type:"SNET",date:t.con&&d2n(t.con.date)>sd+1?t.con.date:nd};else t.start=nd;moved++}
+      else{t.dur=q.dur;ext++}}});
+  toast("已重排："+(moved?moved+" 項順延到資料日期之後開始":"")+(moved&&ext?"、":"")+(ext?ext+" 項延長工期":"")+"；預測完工日 "+fmt(pe0-1)+(M.pe!==pe0?" → "+fmt(M.pe-1):"（不變）")+(skip?"；"+skip+" 項有限制條件未變動":"")+(madeBl?"。原排程已存成基準線「重排前進度」供對照":"")+"。可按「復原」取消")}
+$("bResched").onclick=reschedule;
+/* ---------- 匯出 MS Project XML ---------- */
+function buildMspXml(){const x=v=>String(v==null?"":v).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"),cal=M.cal,L=[];
+  const st=d=>n2d(d)+"T08:00:00",fi=d=>n2d(d)+"T17:00:00",sun=cal.on&&cal.sun,TY={FF:0,FS:1,SF:2,SS:3},CT={MSO:2,MFO:3,SNET:4,FNLT:7};
+  const wt="<WorkingTimes><WorkingTime><FromTime>08:00:00</FromTime><ToTime>12:00:00</ToTime></WorkingTime><WorkingTime><FromTime>13:00:00</FromTime><ToTime>17:00:00</ToTime></WorkingTime></WorkingTimes>";
+  L.push('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>','<Project xmlns="http://schemas.microsoft.com/project">','<SaveVersion>14</SaveVersion>',"<Name>"+x(S.name)+"</Name>","<Title>"+x(S.name)+"</Title>","<ScheduleFromStart>1</ScheduleFromStart>","<StartDate>"+st(M.ps)+"</StartDate>","<FinishDate>"+fi(M.pe-1)+"</FinishDate>","<CalendarUID>1</CalendarUID>","<DefaultStartTime>08:00:00</DefaultStartTime>","<DefaultFinishTime>17:00:00</DefaultFinishTime>","<MinutesPerDay>480</MinutesPerDay>","<MinutesPerWeek>"+(sun?2880:3360)+"</MinutesPerWeek>","<DaysPerMonth>"+(sun?26:30)+"</DaysPerMonth>","<DurationFormat>7</DurationFormat>","<StatusDate>"+fi(M.sd)+"</StatusDate>","<NewTasksAreManual>0</NewTasksAreManual>");
+  L.push("<Calendars><Calendar><UID>1</UID><Name>工期管理表</Name><IsBaseCalendar>1</IsBaseCalendar><IsBaselineCalendar>0</IsBaselineCalendar><BaseCalendarUID>-1</BaseCalendarUID><WeekDays>");
+  for(let d=1;d<=7;d++)L.push("<WeekDay><DayType>"+d+"</DayType>"+(d===1&&sun?"<DayWorking>0</DayWorking>":"<DayWorking>1</DayWorking>"+wt)+"</WeekDay>");
+  L.push("</WeekDays>");
+  if(cal.on&&M.offR.length){L.push("<Exceptions>");M.offR.forEach(o=>L.push("<Exception><EnteredByOccurrences>0</EnteredByOccurrences><TimePeriod><FromDate>"+n2d(o.s)+"T00:00:00</FromDate><ToDate>"+n2d(o.e)+"T23:59:00</ToDate></TimePeriod><Occurrences>"+(o.e-o.s+1)+"</Occurrences><Name>"+x(o.note||"不計工期")+"</Name><Type>1</Type><DayWorking>0</DayWorking></Exception>"));L.push("</Exceptions>")}
+  L.push("</Calendar></Calendars>","<Tasks>");
+  L.push("<Task><UID>0</UID><ID>0</ID><Name>"+x(S.name)+"</Name><Type>1</Type><IsNull>0</IsNull><WBS>0</WBS><OutlineNumber>0</OutlineNumber><OutlineLevel>0</OutlineLevel><Start>"+st(M.ps)+"</Start><Finish>"+fi(M.pe-1)+"</Finish><Summary>1</Summary></Task>");
+  const cnt=[];
+  S.tasks.forEach((t,i)=>{const c=M.C[i],lv=t.level;cnt.length=lv+1;cnt[lv]=(cnt[lv]||0)+1;for(let k=0;k<lv;k++)if(!cnt[k])cnt[k]=1;const on=cnt.slice(0,lv+1).join("."),ms=!c.summary&&c.dur===0;
+    let a="<Task><UID>"+t.id+"</UID><ID>"+(i+1)+"</ID><Name>"+x(t.name)+"</Name><Type>"+(c.summary?1:0)+"</Type><IsNull>0</IsNull><WBS>"+on+"</WBS><OutlineNumber>"+on+"</OutlineNumber><OutlineLevel>"+(lv+1)+"</OutlineLevel>";
+    a+="<Start>"+st(c.es)+"</Start><Finish>"+(ms?st(c.es):fi(Math.max(c.es,c.ef-1)))+"</Finish><Duration>PT"+(c.dur*(t.calDay&&!c.summary?24:8))+"H0M0S</Duration><DurationFormat>"+(t.calDay&&!c.summary?20:7)+"</DurationFormat>";
+    a+="<Milestone>"+(ms?1:0)+"</Milestone><Summary>"+(c.summary?1:0)+"</Summary><Critical>"+(c.crit?1:0)+"</Critical><PercentComplete>"+Math.round(c.pct)+"</PercentComplete>";
+    if(!c.summary){const cn=t.con||(c.links.length||c.es<=M.ps?null:{type:"SNET",date:n2d(c.es)});   // 沒有前置的工項用「不得早於」記住開始日，否則 MS Project 會把它排回開工日
+      if(cn)a+="<ConstraintType>"+CT[cn.type]+"</ConstraintType><ConstraintDate>"+(cn.type==="FNLT"||cn.type==="MFO"?cn.date+"T17:00:00":cn.date+"T08:00:00")+"</ConstraintDate>";else a+="<ConstraintType>0</ConstraintType>"}
+    if(c.dl!=null)a+="<Deadline>"+fi(c.dl)+"</Deadline>";
+    const nt=[t.owner?"負責人："+t.owner:"",t.note||""].filter(Boolean).join("；");if(nt)a+="<Notes>"+x(nt)+"</Notes>";
+    if(!c.summary)for(const p of t.preds)a+="<PredecessorLink><PredecessorUID>"+p.id+"</PredecessorUID><Type>"+TY[p.type]+"</Type><CrossProject>0</CrossProject><LinkLag>"+(p.lag*4800)+"</LinkLag><LagFormat>7</LagFormat></PredecessorLink>";
+    L.push(a+"</Task>")});
+  L.push("</Tasks>","</Project>");return L.join("\n")}
+$("bMsp").onclick=()=>{const txt=buildMspXml();saveFile(safeName()+"_MSProject.xml",new Blob([txt],{type:"application/xml"}),()=>textFallback(txt,"無法直接下載，請全選複製下方內容，存成 .xml 檔"));$("expMenu").open=false};
 $("bDelayClose").onclick=()=>$("delayDlg").classList.remove("on");
 $("delayDlg").addEventListener("click",e=>{if(e.target===$("delayDlg"))$("delayDlg").classList.remove("on");
   const a=e.target.closest("[data-jump-id]");if(a){e.preventDefault();const id=+a.dataset.jumpId;$("delayDlg").classList.remove("on");fMode="all";fQuery="";$("fSearch").value="";$("fPills").querySelectorAll("button").forEach(x=>x.classList.toggle("active-pill",x.dataset.flt==="all"));render();select(id);
@@ -1708,6 +1846,7 @@ function parseMspXml(txt){
     else{const hm=/PT(\d+)H/.exec(durStr);if(hm)dur=Math.max(1,Math.round(+hm[1]/8))}
     const pct=Math.min(100,Math.max(0,+g(el,"PercentComplete")||0));
     const note=g(el,"Notes")||"";
+    const cType={2:"MSO",3:"MFO",4:"SNET",7:"FNLT"}[+g(el,"ConstraintType")],cDate=(g(el,"ConstraintDate")||"").slice(0,10),dlRaw=(g(el,"Deadline")||"").slice(0,10);
     const plinks=[...el.getElementsByTagName("PredecessorLink")].map(pl=>{
       const puid=+g(pl,"PredecessorUID"),tp=+g(pl,"Type");
       const type=tp===0?"FF":tp===2?"SF":tp===3?"SS":"FS";
@@ -1716,7 +1855,7 @@ function parseMspXml(txt){
       return {puid,type,lag};
     });
     const newId=raw.length+1;uidMap.set(uid,newId);
-    raw.push({id:newId,name,level:lv,start:!isNaN(d2n(sRaw))?sRaw:n2d(todayNum()),dur,weight:0,pct,preds:[],plinks,note,owner:""});
+    raw.push({id:newId,name,level:lv,start:!isNaN(d2n(sRaw))?sRaw:n2d(todayNum()),dur,weight:0,pct,preds:[],plinks,note,owner:"",con:cType&&!isNaN(d2n(cDate))?{type:cType,date:cDate}:undefined,dl:!isNaN(d2n(dlRaw))?dlRaw:undefined});
   }
   if(!raw.length)throw new Error("no tasks");
   // 把 PredecessorUID 轉成本工具 id，並均分葉工項權重
@@ -1726,6 +1865,8 @@ function parseMspXml(txt){
   raw.forEach(t=>{
     t.preds=t.plinks.map(l=>({id:uidMap.get(l.puid),type:l.type,lag:l.lag})).filter(p=>p.id&&p.id!==t.id&&!summarySet.has(p.id));
     delete t.plinks;
+    if(t.con&&t.con.type==="SNET"&&(!t.preds.length||summarySet.has(t.id)))delete t.con;   // 沒有前置的工項，MS Project 用「不得早於」記它的開始日，這裡直接用開始日就好
+    if(t.con&&summarySet.has(t.id))delete t.con;
     if(!summarySet.has(t.id)&&t.dur>0&&leafDur>0)t.weight=+((t.dur/leafDur)*100).toFixed(4);
   });
   const st=blank();st.name=projName;if(sdRaw&&!isNaN(d2n(sdRaw.slice(0,10))))st.statusDate=sdRaw.slice(0,10);
@@ -1807,16 +1948,16 @@ $("bShareExit").onclick=()=>{history.replaceState(null,"",location.pathname+loca
   const cur=ls.get(KEY+":cur"),order=[cur,...live().map(p=>p.id)].filter((v,i,a)=>v&&a.indexOf(v)===i&&live().some(p=>p.id===v));
   for(const id of order)if(openProject(id))return;addProject(sample())};
 function csvText(){const q=v=>'"'+String(v).replace(/"/g,'""')+'"',L=[];
-  L.push(["項次","工項","階層","工期(天)","計天","權重%","金額","開始日期","完成日期","前置","完成%","浮時","要徑","負責人","備註"].map(q).join(","));
-  L.push([0,S.name,0,M.durTotal,"",num(M.W),M.amtTotal||"",fmt(M.ps),fmt(M.pe-1),"",num(M.actualNow,1),"","","",""].map(q).join(","));
-  S.tasks.forEach((t,i)=>{const c=M.C[i];L.push([i+1,t.name,t.level+1,c.dur,t.calDay?"日曆天":"",num(c.w),c.amt||"",fmt(c.es),fmt(Math.max(c.es,c.ef-1)),predText(t),num(c.pct,0),c.float==null?"":c.float,c.crit?"是":"",t.owner||"",t.note||""].map(q).join(","))});
+  L.push(["項次","工項","階層","工期(天)","計天","權重%","金額","開始日期","完成日期","前置","完成%","浮時","自由浮時","最晚開始","最晚完成","限制／截止日","要徑","負責人","備註"].map(q).join(","));
+  L.push([0,S.name,0,M.durTotal,"",num(M.W),M.amtTotal||"",fmt(M.ps),fmt(M.pe-1),"",num(M.actualNow,1),"","","","","","","",""].map(q).join(","));
+  S.tasks.forEach((t,i)=>{const c=M.C[i];L.push([i+1,t.name,t.level+1,c.dur,t.calDay?"日曆天":"",num(c.w),c.amt||"",fmt(c.es),fmt(Math.max(c.es,c.ef-1)),predText(t),num(c.pct,0),c.float==null?"":c.float,c.summary?"":c.ff,c.summary?"":fmt(c.ls),c.summary?"":fmt(Math.max(c.ls,c.lf-1)),conText(t,c),c.crit?"是":"",t.owner||"",t.note||""].map(q).join(","))});
   L.push("");L.push(["月份","單月預定%","累計預定%","累計實際%"].map(q).join(","));let prev=0;
   for(const m of M.months){const cum=plannedAt(M,m.e-1),a=M.recs.length&&m.s<=M.recs[M.recs.length-1].d&&m.e-1>=M.recs[0].d?actualAt(M,m.e-1):null;
     L.push([m.y+"/"+(m.m+1),num(cum-prev),num(cum),a==null?"":num(a)].map(q).join(","));prev=cum}
   return "\uFEFF"+L.join("\r\n")}
 function clip(s,w,fs){let x=0,o="";for(const ch of s){const cw=ch.charCodeAt(0)>255?fs:fs*.56;if(x+cw>w-fs)return o+"…";x+=cw;o+=ch}return o}
 function exportSvg(opt){opt=opt||{};
-  const P=LIGHT,ch=chartSvg(P,S.ppd,opt.show||S.show,Object.assign({forExport:true},opt)),cols=[["項次",36,"c"],["工項",Math.max(250,(S.nameW||220)+30),"l"],["工期",50,"r"],["權重%",56,"r"],["金額",88,"r"],["開始日期",80,"c"],["完成日期",80,"c"],["前置",62,"c"],["完成%",48,"r"],["浮時",42,"r"],["負責人",80,"l"],["備註",110,"l"]].map((c,j)=>c.concat(j)).filter((c,j)=>j<2||(S.cols||defCols())[CK[j-2]]);
+  const P=LIGHT,ch=chartSvg(P,S.ppd,opt.show||S.show,Object.assign({forExport:true},opt)),cols=[["項次",36,"c"],["工項",Math.max(250,(S.nameW||220)+30),"l"],["工期",50,"r"],["權重%",56,"r"],["金額",88,"r"],["開始日期",80,"c"],["完成日期",80,"c"],["前置",62,"c"],["完成%",48,"r"],["浮時",42,"r"],["自由浮時",52,"r"],["最晚開始",80,"c"],["最晚完成",80,"c"],["限制／截止日",120,"l"],["負責人",80,"l"],["備註",110,"l"]].map((c,j)=>c.concat(j)).filter((c,j)=>j<2||(S.cols||defCols())[CK[j-2]]);
   const sh=S.sheet||{},info=[["主辦機關",sh.agency],["監造單位",sh.supervisor],["承攬廠商",sh.contractor],["製表日期",sh.date&&!isNaN(d2n(sh.date))?fmt(d2n(sh.date)):""]].filter(x=>x[1]).map(x=>x[0]+"："+x[1]).join("　　");
   const signs=String(sh.signs||"").split(/[,，、\s]+/).filter(Boolean).slice(0,8),ly=info?22:0,signH=signs.length?74:0;
   const LW=cols.reduce((a,c)=>a+c[1],0),pad=16,top=74+ly,W=LW+ch.W+pad*2,H=top+ch.H+pad+signH;let s="";
@@ -1826,7 +1967,7 @@ function exportSvg(opt){opt=opt||{};
   if(info)s+=`<text x="${pad}" y="56" font-size="12.5" fill="${P.ink}">${esc(info)}</text>`;
   s+=`<g transform="translate(0,${ly})">`;let lx=pad;
   for(const g of legendItems(P)){
-    s+=g[2]==="bar"?`<rect x="${lx}" y="50" width="22" height="10" fill="${g[0]}"${g[3]?` stroke="${g[3]}" stroke-width="2"`:""}/>`:g[2]==="done"?`<rect x="${lx}" y="50" width="22" height="10" fill="${P.grid}"/><rect x="${lx}" y="53" width="22" height="4" fill="${g[0]}"/>`:g[2]==="off"?`<rect x="${lx}" y="49" width="22" height="12" fill="${g[0]}" fill-opacity=".3"/>`:`<line x1="${lx}" y1="55" x2="${lx+24}" y2="55" stroke="${g[0]}" stroke-width="2.5"${g[2]==="dash"?' stroke-dasharray="5 3"':""}/>`;
+    s+=g[2]==="bar"?`<rect x="${lx}" y="50" width="22" height="10" fill="${g[0]}"${g[3]?` stroke="${g[3]}" stroke-width="2"`:""}/>`:g[2]==="done"?`<rect x="${lx}" y="50" width="22" height="10" fill="${P.grid}"/><rect x="${lx}" y="53" width="22" height="4" fill="${g[0]}"/>`:g[2]==="off"?`<rect x="${lx}" y="49" width="22" height="12" fill="${g[0]}" fill-opacity=".3"/>`:g[2]==="none"?"":`<line x1="${lx}" y1="55" x2="${lx+24}" y2="55" stroke="${g[0]}" stroke-width="2.5"${g[2]==="dash"?' stroke-dasharray="5 3"':""}/>`;
     s+=`<text x="${lx+29}" y="59.5" font-size="12" fill="${P.muted}">${esc(g[1])}</text>`;lx+=29+[...g[1]].reduce((a,ch)=>a+(ch.charCodeAt(0)>255?12.5:7),0)+16}
   s+="</g>";
   if(signs.length){const bw=Math.min(190,(W-pad*2)/signs.length),x0=W-pad-bw*signs.length,y0=top+ch.H+12;
@@ -1834,7 +1975,7 @@ function exportSvg(opt){opt=opt||{};
   s+=`<g transform="translate(${pad},${top})"><rect width="${LW}" height="${ch.H}" fill="#fff"/><rect width="${LW}" height="${HH}" fill="${P.head}"/>${ch.rows[0]&&ch.rows[0].root?`<rect y="${HH}" width="${LW}" height="${RH}" fill="${P.head}"/>`:""}<rect y="${HH+ch.bodyH}" width="${LW}" height="${FH*3}" fill="${P.head}"/>`;
   let x=0;for(const c of cols){s+=`<text x="${x+c[1]/2}" y="${HH/2+4}" text-anchor="middle" font-size="12" font-weight="700" fill="${P.ink}">${c[0]}</text>`;x+=c[1];s+=`<line x1="${x}" y1="0" x2="${x}" y2="${HH+ch.bodyH}" stroke="${P.grid}"/>`}
   ch.rows.forEach((r,k)=>{const y=HH+k*RH,ty=y+18,t=r.root?null:S.tasks[r.i];
-    const v=[r.root?0:r.i+1,null,r.dur+(r.calDay?"曆":""),num(r.w),r.amt?money(r.amt):"",fmt(r.es),fmt(Math.max(r.es,r.ef-1)),t&&!r.summary?predText(t):"",num(r.pct,0),r.float==null?"":r.float,r.owner||"",r.note||""];
+    const v=[r.root?0:r.i+1,null,r.dur+(r.calDay?"曆":""),num(r.w),r.amt?money(r.amt):"",fmt(r.es),fmt(Math.max(r.es,r.ef-1)),t&&!r.summary?predText(t):"",num(r.pct,0),r.float==null?"":r.float,r.ff==null?"":r.ff,r.ls==null?"":fmt(r.ls),r.lf==null?"":fmt(Math.max(r.ls,r.lf-1)),t?conText(t,M.C[r.i]):"",r.owner||"",r.note||""];
     let cx=0;cols.forEach(c=>{const j=c[3],bold=r.summary?' font-weight="700"':"";
       if(j===1){const ind=6+(r.level+1)*12;s+=`<text x="${cx+ind}" y="${ty}" font-size="12" fill="${P.ink}"${bold}>${esc(clip(r.name,c[1]-ind,12))}</text>`}
       else if(c[2]==="l"){s+=`<text x="${cx+6}" y="${ty}" font-size="11.5" fill="${P.ink}">${esc(clip(v[j],c[1]-8,11.5))}</text>`}
@@ -2024,6 +2165,8 @@ async function buildXlsx(){await loadLib("lib/exceljs.min.js",()=>!!window.Excel
     {k:"start",h:"開始日期",w:14,al:"center",fmt:"yyyy/m/d",get:r=>D(r.es)},{k:"end",h:"完成日期",w:14,al:"center",fmt:"yyyy/m/d",get:r=>D(Math.max(r.es,r.ef-1))},
     {k:"pred",h:"前置",w:12,al:"center",get:(r,t)=>{const p=t&&!r.summary?predText(t):"";return /^\d+$/.test(p)?+p:p}},
     {k:"pct",h:"完成%",w:8,get:r=>+num(r.pct,1)},{k:"float",h:"浮時",w:7,crit:1,get:r=>r.float==null?null:r.float},
+    {k:"ff",h:"自由浮時",w:9,get:r=>r.ff==null?null:r.ff},{k:"ls",h:"最晚開始",w:14,al:"center",fmt:"yyyy/m/d",get:r=>r.ls==null?null:D(r.ls)},{k:"lf",h:"最晚完成",w:14,al:"center",fmt:"yyyy/m/d",get:r=>r.lf==null?null:D(Math.max(r.ls,r.lf-1))},
+    {k:"con",h:"限制／截止日",w:22,al:"left",get:(r,t)=>t?conText(t,M.C[r.i]):""},
     {k:"owner",h:"負責人",w:14,al:"left",get:r=>r.owner||""},{k:"note",h:"備註",w:22,al:"left",get:r=>r.note||""}].filter(d=>!d.k||cv0[d.k]),NC=defs.length;
   // 時間軸的欄：月與旬都以旬為一欄，週以週為一欄，日以日為一欄；k1～k3 是表頭三層的分組鍵與文字
   const ymd=d=>{const x=new Date(d*DAY);return [x.getUTCFullYear(),x.getUTCMonth(),x.getUTCDate()]};
@@ -2147,7 +2290,7 @@ plist.filter(p=>p.del&&Date.now()-p.del>7*864e5).forEach(p=>{ls.del(KEY+":p:"+p.
   addProject(st)})();
 try{matchMedia("(prefers-color-scheme: dark)").addEventListener("change",render)}catch(e){}
 new MutationObserver(render).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});
-window.__gantt={applyEdit,buildCalPdf,buildCalXlsx,buildPdf,buildXlsx,buildReportText,chartCanvas,encodeShare,decodeShare,get S(){return S},get M(){return M},exportSvg,makeBaseline,parseCalRows,parseCsvTasks,parseMspXml};
+window.__gantt={buildMspXml,reschedule,openCon,applyEdit,buildCalPdf,buildCalXlsx,buildPdf,buildXlsx,buildReportText,chartCanvas,encodeShare,decodeShare,get S(){return S},get M(){return M},exportSvg,makeBaseline,parseCalRows,parseCsvTasks,parseMspXml};
 })();
 </script>
 </body>

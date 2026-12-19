@@ -214,8 +214,10 @@ table.rec input[type=number]{width:84px;text-align:right}
 .field select{font:inherit;font-size:14px;color:var(--ink);background:var(--surface);border:1px solid var(--grid-strong);border-radius:4px;padding:5px 8px}
 .neg{color:var(--warn)} .pos{color:var(--good)}
 .addrec{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin-top:10px}
-#calEd,#wtEd{position:fixed;inset:0;z-index:25;background:var(--bg);display:none;flex-direction:column}
-#calEd.on,#wtEd.on{display:flex}
+#calEd,#wtEd,#netDlg{position:fixed;inset:0;z-index:25;background:var(--bg);display:none;flex-direction:column}
+#calEd.on,#wtEd.on,#netDlg.on{display:flex}
+#netBody{flex:1;overflow:auto;padding:12px 16px 24px;background:var(--head)}
+#netBody svg{display:block;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.15)}
 .wt-sum{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-end;padding:12px 16px;background:var(--surface);border-bottom:1px solid var(--grid)}
 .wt-sum .field input{width:132px;text-align:right;font-variant-numeric:tabular-nums}
 .wt-box{border:1px solid var(--grid);border-radius:4px;padding:5px 12px;min-width:130px;background:var(--head)}
@@ -407,6 +409,7 @@ table.cm td.sub{width:44px;min-width:44px;font-weight:700}
     <div class="f-right">
       <button id="bDelayRpt" class="warn-pill" hidden title="查看進度落後影響度排行與檢討摘要"></button>
       <button id="bResched" title="把資料日期前還沒做完的部分順延到資料日期之後，重新推算預測完工日（可復原）">重排未完成工項</button>
+      <button id="bNet" title="要徑網狀圖：以節點方塊顯示各工項的最早／最晚起訖與浮時，箭頭表示前置關係，可匯出 PDF">網狀圖</button>
       <button id="bJumpSd" title="甘特圖水平捲動到資料日期線">跳至資料日</button>
       <button id="bJumpNow" title="甘特圖水平捲動到今天">今天</button>
       <div class="mob-bar" id="mobBar">
@@ -523,6 +526,7 @@ table.cm td.sub{width:44px;min-width:44px;font-weight:700}
         <li><b>基準線對照</b>：鎖定「原核定基準」後，調整修正排程或趕工計畫時，甘特圖會以灰條與虛線 S 曲線即時比對原定計畫。</li>
         <li><b>限制條件與截止日</b>：選取工項後按「限制／截止日」，可設不得早於／不得晚於／必須於某日開始或完成；截止日只在圖上標箭頭，超過時亮紅色，不會卡住排程。可在「檢視 → 顯示哪些欄位」打開「限制／截止日」欄直接點選。</li>
         <li><b>浮時、進度線與重排</b>：欄位可加開自由浮時、最晚開始、最晚完成；「檢視」可開啟浮時條與進度線（落後往左折、超前往右折）。篩選列的「重排未完成工項」會把資料日期前沒做完的部分順延到資料日期之後，推算預測完工日，並把原排程存成基準線；可按「復原」取消。</li>
+        <li><b>要徑網狀圖</b>：篩選列右側按「網狀圖」，以節點方塊顯示各工項的最早／最晚起訖、工期與浮時，箭頭為前置關係，要徑以紅色標示；可只顯示要徑，並匯出 PDF 或 PNG 附在施工計畫書。</li>
         <li><b>MS Project 交換</b>：「開啟／匯入」可讀 MS Project 的 .xml（含行事曆、工期、前置、限制條件、截止日）；「匯出與存檔」可匯出 .xml 給 MS Project 開啟。</li>
         <li><b>權重計算與金額分配</b>：按「權重計算」可設定契約總價並扣除職安、品管、稅金、利潤及其他費用；大項金額會自動依細項工期比例分配。</li>
         <li><b>表格快捷鍵與匯入／分享</b>：<code>Enter</code>／<code>Shift+Enter</code> 上下移動、<code>↑↓</code> 換列、<code>Esc</code> 放棄修改、<code>Ctrl+Z</code>／<code>Ctrl+Y</code> 復原重做。在「工項」欄可直接貼上 Excel 多列（含 1.1、1.1.1 編號自動分階層）。「開啟／匯入」支援 <code>.json</code>、MS Project <code>.xml</code> 及 <code>.csv</code>；「匯出與存檔」可產生免伺服器唯讀分享連結。</li>
@@ -531,6 +535,16 @@ table.cm td.sub{width:44px;min-width:44px;font-weight:700}
   </div>
 </div>
 <div id="gTip" hidden></div>
+<div id="netDlg" role="dialog" aria-label="要徑網狀圖">
+  <div class="ce-head">
+    <h2>要徑網狀圖</h2>
+    <label class="chk" for="netCrit"><input type="checkbox" id="netCrit">只顯示要徑</label>
+    <label class="chk" for="netFit"><input type="checkbox" id="netFit" checked>縮放到視窗寬度</label>
+    <button id="netPdf" class="primary">匯出 PDF</button><button id="netPng">匯出圖片 PNG</button><button id="netClose">關閉</button>
+  </div>
+  <div class="ce-tip" id="netTip"></div>
+  <div id="netBody"></div>
+</div>
 <div id="calEd" role="dialog" aria-label="工期設定">
   <div class="ce-head">
     <h2>工期設定</h2>
@@ -2065,6 +2079,79 @@ function chartCanvas(maxScale){return new Promise((ok,no)=>{const e=exportSvg(),
 $("bPng").onclick=async()=>{let cv;try{cv=await chartCanvas(2)}catch(e){toast("圖片產生失敗");return}
   cv.toBlob(b=>{if(!b){toast("圖片產生失敗，請縮小時間軸後再試");return}
     saveFile(safeName()+"_進度表.png",b,()=>{const im=new Image();im.src=cv.toDataURL("image/png");im.alt="進度表";overlay("這個畫面無法直接下載。請在圖片上按右鍵（手機長按）選「另存圖片」。",im)})},"image/png")};
+/* ---------- 要徑網狀圖（節點圖 PDM） ---------- */
+// 欄＝依前置關係的先後層級（最長路徑），列＝盡量跟前置工項同一列；連線走欄與列之間的空隙，不會穿過節點
+function netSvg(opt){opt=opt||{};const P=LIGHT,T=S.tasks,C=M.C,NW=176,NH=74,GX=54,GY=34,pad=20,top=150;
+  const idx=[];C.forEach((c,i)=>{if(!c.summary&&c.es!==undefined&&(!opt.critOnly||c.crit))idx.push(i)});
+  const inSet=new Set(idx),rank=new Map(),links=i=>C[i].links.filter(l=>inSet.has(l.from));
+  const rk=i=>{if(rank.has(i))return rank.get(i);rank.set(i,0);let r=0;for(const l of links(i))r=Math.max(r,rk(l.from)+1);rank.set(i,r);return r};
+  idx.forEach(rk);
+  const cols=[];idx.forEach(i=>{(cols[rank.get(i)]=cols[rank.get(i)]||[]).push(i)});
+  const slot=new Map();let maxSlot=0;
+  cols.forEach(col=>{const want=i=>{const ls=links(i);if(!ls.length)return -1;const d=ls.find(l=>l.driving)||ls[0];return slot.get(d.from)};
+    const a=col.map(i=>({i,w:want(i)})).sort((x,y)=>(x.w<0?1e9:x.w)-(y.w<0?1e9:y.w)||x.i-y.i);let prev=-1;
+    for(const q of a){const sl=Math.max(q.w<0?0:q.w,prev+1);slot.set(q.i,sl);prev=sl;maxSlot=Math.max(maxSlot,sl)}});
+  const X=i=>pad+rank.get(i)*(NW+GX),Y=i=>top+slot.get(i)*(NH+GY);
+  const W=Math.max(760,pad*2+Math.max(1,cols.length)*(NW+GX)-GX),H=top+(idx.length?(maxSlot+1)*(NH+GY)-GY:60)+pad;
+  const f=v=>(+v).toFixed(1),lf=c=>fmt(Math.max(c.ls,c.lf-1));let s="",e="",nd="";
+  s+=`<rect width="${W}" height="${H}" fill="#fff"/><text x="${W/2}" y="34" text-anchor="middle" font-size="20" font-weight="700" fill="${P.ink}">${esc(S.name)} 要徑網狀圖</text>`;
+  if(opt.page)s+=`<text x="${W-pad}" y="34" text-anchor="end" font-size="12" fill="${P.muted}">${esc(opt.page)}</text>`;
+  s+=`<text x="${pad}" y="58" font-size="12.5" fill="${P.ink}">${esc("開工 "+fmt(M.ps)+"　預定完工 "+fmt(M.pe-1)+"　總工期 "+M.durTotal+" 天"+(M.cal.on&&!M.cal.plain?"（扣除不計工期日）":"")+"　資料日期 "+fmt(M.sd)+"　工項 "+idx.length+" 項"+(opt.critOnly?"（只顯示要徑）":"，其中要徑 "+idx.filter(i=>C[i].crit).length+" 項"))}</text>`;
+  // 圖例：節點各格的意義
+  const box=(x,y,crit,cells,mid,sub)=>{const c1=crit?P.crit:P.ink,bg=crit?"#fdeceb":P.head,w3=NW/3;let g=`<rect x="${f(x)}" y="${f(y)}" width="${NW}" height="${NH}" fill="#fff"/><rect x="${f(x)}" y="${f(y)}" width="${NW}" height="20" fill="${bg}"/><rect x="${f(x)}" y="${f(y+NH-20)}" width="${NW}" height="20" fill="${bg}"/>`;
+    g+=`<path d="M${f(x)} ${f(y+20)}h${NW}M${f(x)} ${f(y+NH-20)}h${NW}M${f(x+w3)} ${f(y)}v20M${f(x+w3*2)} ${f(y)}v20M${f(x+w3)} ${f(y+NH-20)}v20M${f(x+w3*2)} ${f(y+NH-20)}v20" fill="none" stroke="${c1}" stroke-width=".8"/>`;
+    cells.forEach((t,k)=>{g+=`<text x="${f(x+w3*(k%3)+w3/2)}" y="${f(y+(k<3?14:NH-6))}" text-anchor="middle" font-size="10" fill="${k%3===1&&crit?P.crit:P.ink}"${k%3===1?' font-weight="700"':""}>${esc(t)}</text>`});
+    if(sub!=null){g+=`<text x="${f(x+NW/2)}" y="${f(y+34)}" text-anchor="middle" font-size="11.5" font-weight="700" fill="${P.ink}">${esc(mid)}</text><text x="${f(x+NW/2)}" y="${f(y+48)}" text-anchor="middle" font-size="11.5" font-weight="700" fill="${P.ink}">${esc(sub)}</text>`}
+    else g+=`<text x="${f(x+NW/2)}" y="${f(y+41)}" text-anchor="middle" font-size="11.5" font-weight="700" fill="${P.ink}">${esc(mid)}</text>`;
+    return g+`<rect x="${f(x)}" y="${f(y)}" width="${NW}" height="${NH}" fill="none" stroke="${c1}" stroke-width="${crit?2:1.1}"/>`};
+  s+=`<g transform="translate(${pad},68) scale(.72)">${box(0,0,false,["最早開始","工期","最早完成","最晚開始","浮時","最晚完成"],"項次　工項名稱")}</g>`;
+  s+=`<rect x="${pad+158}" y="72" width="22" height="12" fill="#fdeceb" stroke="${P.crit}" stroke-width="2"/><text x="${pad+186}" y="82.5" font-size="12" fill="${P.muted}">要徑工項</text><line x1="${pad+158}" y1="98" x2="${pad+180}" y2="98" stroke="${P.crit}" stroke-width="2.2"/><text x="${pad+186}" y="102" font-size="12" fill="${P.muted}">要徑</text><line x1="${pad+158}" y1="114" x2="${pad+180}" y2="114" stroke="${P.link}" stroke-width="1.3"/><text x="${pad+186}" y="118" font-size="12" fill="${P.muted}">一般前置關係（線上標註為 SS／FF／SF 與延遲天數）</text>`;
+  if(!idx.length)s+=`<text x="${W/2}" y="${top+30}" text-anchor="middle" font-size="14" fill="${P.muted}">沒有可顯示的工項</text>`;
+  for(const i of idx){const c=C[i],t=T[i],x=X(i),y=Y(i),nm=(i+1)+"　"+t.name,full=[...nm];let a=nm,b=null;
+    const wOf=arr=>arr.reduce((q,ch)=>q+(ch.charCodeAt(0)>255?11.5:6.5),0);
+    let small=false;if(wOf(full)>NW-10&&wOf(full)<=NW+14)small=true;   // 只超出一點點就縮小字，不要第二行只剩一兩個字
+    else if(wOf(full)>NW-10){let k=full.length;while(k>1&&wOf(full.slice(0,k))>NW-12)k--;a=full.slice(0,k).join("");b=clip(full.slice(k).join(""),NW-6,11.5)}
+    nd+=small?box(x,y,c.crit,[fmt(c.es),c.dur+" 天"+(t.calDay?"(曆)":""),fmt(c.finish),fmt(c.ls),c.float+" 天",lf(c)],a,b).replace('font-size="11.5" font-weight="700"','font-size="10" font-weight="700"'):box(x,y,c.crit,[fmt(c.es),c.dur+" 天"+(t.calDay?"(曆)":""),fmt(c.finish),fmt(c.ls),c.float+" 天",lf(c)],a,b);
+    for(const l of links(i)){const j=l.from,x1=X(j)+NW,y1=Y(j)+NH/2,x2=x,y2=y+NH/2,span=rank.get(i)-rank.get(j),cr=c.crit&&C[j].crit&&l.driving,o=((j%5)-2)*3,xa=x1+GX/2+o-8,xb=x2-GX/2+o+8;
+      let d;if(Math.abs(y1-y2)<.5&&span===1)d=`M${f(x1)} ${f(y1)}H${f(x2-6)}`;
+      else if(span===1)d=`M${f(x1)} ${f(y1)}H${f(xa)}V${f(y2)}H${f(x2-6)}`;
+      else{const yl=y-GY/2+o;d=`M${f(x1)} ${f(y1)}H${f(xa)}V${f(yl)}H${f(xb)}V${f(y2)}H${f(x2-6)}`}
+      e+=`<path d="${d}" fill="none" stroke="${cr?P.crit:P.link}" stroke-width="${cr?2.2:1.3}" stroke-linejoin="round"/><path d="M${f(x2)} ${f(y2)}l-7 -4v8z" fill="${cr?P.crit:P.link}"/>`;
+      const lab=(l.type!=="FS"?l.type:"")+(l.lag?(l.lag>0?"+":"")+l.lag:"");
+      if(lab)e+=`<rect x="${f(x2-GX/2-14)}" y="${f(y2-17)}" width="${lab.length*6.4+6}" height="13" rx="2" fill="#fff"/><text x="${f(x2-GX/2-11)}" y="${f(y2-7)}" font-size="10" fill="${cr?P.crit:P.muted}">${esc(lab)}</text>`}}
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="${opt.font||"'Noto Sans TC','Microsoft JhengHei',sans-serif"}">${s}${e}${nd}</svg>`;
+  return {svg,W,H,nodes:idx.length,cols:cols.length,rows:maxSlot+1}}
+function svgCanvas(e,maxScale){return new Promise((ok,no)=>{const img=new Image();
+  img.onload=()=>{const k=Math.min(maxScale,12000/e.W,8000/e.H),cv=document.createElement("canvas");cv.width=Math.round(e.W*k);cv.height=Math.round(e.H*k);
+    const cx=cv.getContext("2d");cx.fillStyle="#fff";cx.fillRect(0,0,cv.width,cv.height);cx.scale(k,k);cx.drawImage(img,0,0,e.W,e.H);ok(cv)};
+  img.onerror=()=>no(new Error("img"));img.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(e.svg)})}
+// 向量 PDF：能縮進一頁就一頁；節點太多、縮到字看不清楚時，改成固定比例拼貼成多頁
+async function buildNetPdf(size,critOnly){
+  await loadLib("lib/jspdf.umd.min.js",()=>!!window.jspdf);await loadLib("lib/svg2pdf.umd.min.js",()=>!!(window.jspdf&&window.jspdf.jsPDF.API.svg));
+  const fb=await loadFonts(),doc=new window.jspdf.jsPDF({orientation:"landscape",unit:"mm",format:size,compress:true});
+  doc.addFileToVFS("NotoTC-R.ttf",fb.r);doc.addFont("NotoTC-R.ttf","NotoTC","normal");doc.addFileToVFS("NotoTC-B.ttf",fb.b);doc.addFont("NotoTC-B.ttf","NotoTC","bold");
+  doc.setProperties({title:S.name+" 要徑網狀圖"});
+  const pw=doc.internal.pageSize.getWidth(),ph=doc.internal.pageSize.getHeight(),mg=8,aw=pw-mg*2,ah=ph-mg*2,e=netSvg({font:"NotoTC",critOnly}),MINK=.19;
+  const kFit=Math.min(aw/e.W,ah/e.H,.42),k=Math.max(kFit,MINK),nx=Math.max(1,Math.ceil(e.W*k/aw-1e-6)),ny=Math.max(1,Math.ceil(e.H*k/ah-1e-6));
+  const holder=document.createElement("div");holder.style.cssText="position:absolute;left:-99999px;top:0";document.body.appendChild(holder);
+  try{let n=0;for(let py=0;py<ny;py++)for(let px=0;px<nx;px++){if(n++)doc.addPage(size,"landscape");holder.innerHTML=e.svg;
+      const one=nx===1&&ny===1;await doc.svg(holder.firstChild,{x:one?(pw-e.W*k)/2:mg-px*aw,y:mg-py*ah,width:e.W*k,height:e.H*k});
+      if(!one){doc.setFont("NotoTC","normal");doc.setFontSize(8);doc.setTextColor(120);doc.text("第 "+n+" 頁／共 "+nx*ny+" 頁（橫 "+(px+1)+"／"+nx+"，直 "+(py+1)+"／"+ny+"）",pw-mg,ph-3,{align:"right"})}}}
+  finally{holder.remove()}
+  return {blob:doc.output("blob"),pages:nx*ny,nodes:e.nodes}}
+function renderNet(){const e=netSvg({critOnly:$("netCrit").checked}),b=$("netBody");b.innerHTML=e.svg;const sv=b.firstChild;
+  if($("netFit").checked){const k=Math.min(1,(b.clientWidth-34)/e.W);sv.setAttribute("width",Math.round(e.W*k));sv.setAttribute("height",Math.round(e.H*k))}
+  $("netTip").textContent="共 "+e.nodes+" 個工項、"+e.cols+" 層。大項（摘要列）不畫，前置關係請設在細項上；沒有前置的工項排在最左邊。"+(M.cycle?"（前置關係有循環，請先修正）":"")}
+$("bNet").onclick=()=>{$("netDlg").classList.add("on");renderNet()};
+$("netClose").onclick=()=>$("netDlg").classList.remove("on");
+$("netDlg").addEventListener("keydown",e=>{if(e.key==="Escape")$("netDlg").classList.remove("on")});
+$("netCrit").onchange=renderNet;$("netFit").onchange=renderNet;
+$("netPng").onclick=async()=>{let cv;try{cv=await svgCanvas(netSvg({critOnly:$("netCrit").checked}),2)}catch(e){toast("圖片產生失敗");return}
+  cv.toBlob(b=>{if(!b){toast("圖片產生失敗");return}saveFile(safeName()+"_要徑網狀圖.png",b,()=>{const im=new Image();im.src=cv.toDataURL("image/png");im.alt="要徑網狀圖";overlay("這個畫面無法直接下載。請在圖片上按右鍵（手機長按）選「另存圖片」。",im)})},"image/png")};
+$("netPdf").onclick=async()=>{const size=$("pdfSize").value;toast("PDF 產生中，第一次需要載入字型，請稍候…");
+  try{const r=await buildNetPdf(size,$("netCrit").checked);saveFile(safeName()+"_要徑網狀圖.pdf",r.blob,()=>toast("這個畫面無法直接下載 PDF，請改用「匯出圖片 PNG」"));
+    toast(r.pages>1?"已匯出 "+size.toUpperCase()+" 橫式共 "+r.pages+" 頁（節點較多，依固定比例分頁，可拼貼）；紙張大小在「匯出與存檔」選單裡切換":"已匯出 "+size.toUpperCase()+" 橫式 1 頁；紙張大小在「匯出與存檔」選單裡切換")}
+  catch(e){toast("PDF 產生失敗，請改用「匯出圖片 PNG」")}};
 let fontB64=null;
 async function loadFonts(){if(fontB64)return fontB64;
   const get=async u=>{const r=await fetch(u);if(!r.ok)throw new Error("font");const a=new Uint8Array(await r.arrayBuffer());let t="";for(let i=0;i<a.length;i+=32768)t+=String.fromCharCode.apply(null,a.subarray(i,i+32768));return btoa(t)};
@@ -2353,7 +2440,7 @@ plist.filter(p=>p.del&&Date.now()-p.del>7*864e5).forEach(p=>{ls.del(KEY+":p:"+p.
   addProject(st)})();
 try{matchMedia("(prefers-color-scheme: dark)").addEventListener("change",render)}catch(e){}
 new MutationObserver(render).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});
-window.__gantt={reschedApply,buildMspXml,reschedule,openCon,applyEdit,buildCalPdf,buildCalXlsx,buildPdf,buildXlsx,buildReportText,chartCanvas,encodeShare,decodeShare,get S(){return S},get M(){return M},exportSvg,makeBaseline,parseCalRows,parseCsvTasks,parseMspXml};
+window.__gantt={netSvg,buildNetPdf,reschedApply,buildMspXml,reschedule,openCon,applyEdit,buildCalPdf,buildCalXlsx,buildPdf,buildXlsx,buildReportText,chartCanvas,encodeShare,decodeShare,get S(){return S},get M(){return M},exportSvg,makeBaseline,parseCalRows,parseCsvTasks,parseMspXml};
 })();
 </script>
 </body>

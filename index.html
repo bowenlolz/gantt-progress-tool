@@ -604,7 +604,7 @@ let HH=54;
 const DAY=86400000, RH=28, FH=22, KEY="gantt-s-curve-v1";
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const d2n=s=>{const m=/^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(s||"");if(!m)return NaN;const y=+m[1],mo=+m[2]-1,d=+m[3],t=new Date(Date.UTC(y,mo,d));return y>=100&&t.getUTCFullYear()===y&&t.getUTCMonth()===mo&&t.getUTCDate()===d?Math.round(t.getTime()/DAY):NaN};
+const d2n=s=>{const m=/^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(s||"");if(!m)return NaN;const y=+m[1],mo=+m[2]-1,d=+m[3],t=new Date(Date.UTC(y,mo,d));return y>=1900&&y<=2300&&t.getUTCFullYear()===y&&t.getUTCMonth()===mo&&t.getUTCDate()===d?Math.round(t.getTime()/DAY):NaN};
 const n2d=n=>new Date(n*DAY).toISOString().slice(0,10);
 const fmt=n=>{const d=new Date(n*DAY);return d.getUTCFullYear()+"/"+(d.getUTCMonth()+1)+"/"+d.getUTCDate()};
 const fmtS=n=>{const d=new Date(n*DAY);return (d.getUTCMonth()+1)+"/"+d.getUTCDate()};
@@ -618,9 +618,10 @@ function parseDate(txt,ref){let raw=String(txt).trim();
   if(/^\d+$/.test(raw)){const L=raw.length;if(L===8)raw=raw.slice(0,4)+"/"+raw.slice(4,6)+"/"+raw.slice(6);else if(L===7)raw=raw.slice(0,3)+"/"+raw.slice(3,5)+"/"+raw.slice(5);else if(L===4)raw=raw.slice(0,2)+"/"+raw.slice(2);else if(L===3)raw=raw.slice(0,1)+"/"+raw.slice(1)}
   const p=raw.split(/[\/\-.年月日\s]+/).filter(Boolean).map(Number);
   if(p.some(x=>!Number.isInteger(x)))return null;let y,m,d;
-  if(p.length===3)[y,m,d]=p;else if(p.length===2){y=new Date(ref*DAY).getUTCFullYear();[m,d]=p}else return null;
+  if(p.length===3){if(p[2]>=1900&&p[0]<=12)[m,d,y]=p;else [y,m,d]=p}else if(p.length===2){y=new Date(ref*DAY).getUTCFullYear();[m,d]=p}else return null;
   if(y<1000)y+=1911;const t=new Date(Date.UTC(y,m-1,d));
   if(y<1990||y>2200||t.getUTCMonth()!==m-1||t.getUTCDate()!==d)return null;return t.toISOString().slice(0,10)}
+const MAXD=36500;   // 工期與延遲天數的上限（100 年）：打錯多幾個 0 時擋下來，避免時間軸拉到幾千年把瀏覽器卡死
 const OPT_COLS=new Set(["amount","owner","note","ff","ls","lf","con"]);
 const CON_T={SNET:"不早於",FNLT:"不晚於",MSO:"必須開始",MFO:"必須完成"};
 const defCols=v=>Object.fromEntries(CK.map(k=>[k,OPT_COLS.has(k)?v==="all":v!==false]));
@@ -679,9 +680,9 @@ function sanitize(o){
   const sh=o.sheet||{};st.sheet={agency:String(sh.agency||""),supervisor:String(sh.supervisor||""),contractor:String(sh.contractor||""),date:isNaN(d2n(sh.date))?"":sh.date,signs:String(sh.signs||"")};st.show=Object.assign(st.show,o.show||{});st.cols=Object.assign(defCols(),o.cols||{});if(st.show.compact){st.cols=defCols(false);st.show.compact=false}st.sample=!!o.sample;
   let mx=0;
   st.tasks=o.tasks.map((t,i)=>{const id=Number.isInteger(t.id)?t.id:i+1;mx=Math.max(mx,id);
-    return {id,name:String(t.name==null?"":t.name),level:Math.max(0,parseInt(t.level)||0),start:isNaN(d2n(t.start))?st.statusDate:t.start,dur:Math.max(0,Math.round(+t.dur||0)),weight:Math.max(0,+t.weight||0),pct:Math.min(100,Math.max(0,+t.pct||0)),tail:Math.max(0,Math.round(+t.tail||0)),lead:Math.max(0,Math.round(+t.lead||0)),hidden:!!t.hidden,collapsed:!!t.collapsed,calDay:!!t.calDay,owner:String(t.owner||""),note:String(t.note||""),amount:Math.max(0,+t.amount||0),amtIn:+t.amtIn>0?+t.amtIn:undefined,
+    return {id,name:String(t.name==null?"":t.name),level:Math.max(0,parseInt(t.level)||0),start:isNaN(d2n(t.start))?st.statusDate:t.start,dur:Math.min(MAXD,Math.max(0,Math.round(+t.dur||0))),weight:Math.max(0,+t.weight||0),pct:Math.min(100,Math.max(0,+t.pct||0)),tail:Math.max(0,Math.round(+t.tail||0)),lead:Math.max(0,Math.round(+t.lead||0)),hidden:!!t.hidden,collapsed:!!t.collapsed,calDay:!!t.calDay,owner:String(t.owner||""),note:String(t.note||""),amount:Math.max(0,+t.amount||0),amtIn:+t.amtIn>0?+t.amtIn:undefined,
       con:t.con&&CON_T[t.con.type]&&!isNaN(d2n(t.con.date))?{type:t.con.type,date:t.con.date}:undefined,dl:t.dl&&!isNaN(d2n(t.dl))?t.dl:undefined,rs:t.rs&&+t.rs.dur>0&&+t.rs.base>0?{dur:+t.rs.dur,base:+t.rs.base}:undefined,
-      preds:(Array.isArray(t.preds)?t.preds:[]).filter(p=>p&&Number.isInteger(p.id)).map(p=>({id:p.id,type:["FS","SS","FF","SF"].includes(p.type)?p.type:"FS",lag:Math.round(+p.lag||0)}))}});
+      preds:(Array.isArray(t.preds)?t.preds:[]).filter(p=>p&&Number.isInteger(p.id)).map(p=>({id:p.id,type:["FS","SS","FF","SF"].includes(p.type)?p.type:"FS",lag:Math.max(-MAXD,Math.min(MAXD,Math.round(+p.lag||0)))})).filter((p,k,a)=>a.findIndex(q=>q.id===p.id&&q.type===p.type)===k)}});
   st.actuals=(Array.isArray(o.actuals)?o.actuals:[]).filter(a=>a&&!isNaN(d2n(a.date))).map(a=>({date:a.date,pct:Math.min(100,Math.max(0,+a.pct||0))}));
   st.cal=o.cal&&typeof o.cal==="object"?{on:!!o.cal.on,plain:!!o.cal.plain,free:!!o.cal.free,sunday:o.cal.sunday!==false,start:isNaN(d2n(o.cal.start))?undefined:o.cal.start,off:(Array.isArray(o.cal.off)?o.cal.off:[]).filter(r=>r&&!isNaN(d2n(r.s))&&!isNaN(d2n(r.e))).map(r=>({s:r.s,e:r.e,note:String(r.note||"")})),marks:(Array.isArray(o.cal.marks)?o.cal.marks:[]).filter(r=>r&&!isNaN(d2n(r.d))&&r.note).map(r=>Object.assign({d:r.d,note:String(r.note)},typeof r.show==="boolean"?{show:r.show}:{}))}:null;
   st.wManual=o.wManual!==undefined?!!o.wManual:o.weightBy==="manual";st.amtAlloc=!!o.amtAlloc;   // wManual：舊版選「自行填寫」的專案，金額先不拿來算權重
@@ -927,7 +928,9 @@ function parsePreds(txt){const out=[];
   for(const part of txt.split(/[,，、;\s]+/).filter(Boolean)){
     const m=/^(\d+)(FS|SS|FF|SF)?([+-]\d+)?$/i.exec(part);if(!m)return {err:"看不懂「"+part+"」，請用像 9、9FS+3、9SS 的寫法"};
     const t=S.tasks[+m[1]-1];if(!t)return {err:"沒有項次 "+m[1]};
-    out.push({id:t.id,type:(m[2]||"FS").toUpperCase(),lag:+(m[3]||0)})}
+    const pr={id:t.id,type:(m[2]||"FS").toUpperCase(),lag:+(m[3]||0)};
+    if(Math.abs(pr.lag)>MAXD)return {err:"延遲天數最多 ±"+MAXD+" 天，請確認「"+part+"」是否多打了位數"};
+    if(!out.some(q=>q.id===pr.id&&q.type===pr.type))out.push(pr)}   // 同一個前置重複填只算一次
   return {preds:out}}
 
 /* ---------- 繪圖：時間軸、長條、關聯線、S 曲線 ---------- */
@@ -1275,6 +1278,13 @@ function persist(){if(!pid||sharePreview)return;const dataOk=ls.set(KEY+":p:"+pi
   const indexOk=ls.set(KEY+":index",JSON.stringify(plist)),curOk=ls.set(KEY+":cur",pid);
   let historyOk=ls.set(KEY+":u:"+pid,JSON.stringify(undoKeep()));if(!historyOk&&dataOk&&indexOk&&curOk)historyOk=ls.set(KEY+":u:"+pid,"[]");
   saveState={ok:dataOk&&indexOk&&curOk,historyOk,at:Date.now()};return saveState.ok}   // 最近幾步復原紀錄也存起來，重新整理或切換專案後還能復原
+// 同一個專案在另一個分頁被修改時，這個分頁跟著更新（否則後存的會把先存的整份蓋掉）
+if(typeof window!=="undefined")window.addEventListener("storage",e=>{if(sharePreview||!pid||e.newValue==null)return;
+  if(e.key===KEY+":p:"+pid){let st=null;try{st=sanitize(JSON.parse(e.newValue))}catch(x){}if(!st||JSON.stringify(st)===JSON.stringify(S))return;
+    const a=document.activeElement,editing=a&&/INPUT|TEXTAREA/.test(a.tagName)&&a.value!==a.defaultValue;
+    if(!st.cal)st.cal={on:false,sunday:true,off:[]};S=st;redo=[];predErr=null;try{const u=JSON.parse(ls.get(KEY+":u:"+pid)||"[]");if(Array.isArray(u))undo=u.filter(x=>typeof x==="string")}catch(x){}
+    M=compute(S);saveState={ok:true,historyOk:true,at:Date.now()};render();toast("另一個分頁修改了這個專案，這裡已同步成最新內容"+(editing?"（剛才還沒按 Enter 的輸入已取消）":""))}
+  else if(e.key===KEY+":index"){try{const l=JSON.parse(e.newValue);if(Array.isArray(l)){plist=l;render()}}catch(x){}}});
 function addProject(st,quiet){if(!st.cal)st.cal={on:false,sunday:true,off:[]};sharePreview=false;pid="p"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);plist.push({id:pid,name:st.name,created:Date.now(),mod:Date.now()});S=st;undo=[];redo=[];predErr=null;clearSel();M=compute(S);persist();if(!quiet)render()}
 function openProject(id){let st=null;try{st=sanitize(JSON.parse(ls.get(KEY+":p:"+id)))}catch(e){}
   if(!st){toast("這個專案的資料讀不到");render();return false}if(!st.cal)st.cal={on:false,sunday:true,off:[]};sharePreview=false;pid=id;S=st;redo=[];predErr=null;clearSel();
@@ -1313,7 +1323,7 @@ function applyEdit(id,f,val,autoOverride){const i=ix(id);if(i<0)return;const t=T
         if(cal.free){if(t.preds.length){const g=cal.cnt(no)-cal.cnt(c.es);t.preds.forEach(p=>p.lag+=g);t.lead=cal.cday(cal.cnt(no))-no}else{t.start=n2d(no);t.lead=0}return true}
         if(t.preds.length)t.preds.forEach(p=>p.lag+=no-(c.msEnd?c.oes-1:c.oes));else t.start=n2d(cal.day(no));return true};
       if(cd){ // 個別工項設為「日曆天」：連續日曆天計算，不扣不計工期日
-        if(f==="dur"){const v=Math.round(+val);if(val===""||!(v>=0)){toast("工期請填 0 以上的整數");return}
+        if(f==="dur"){const v=Math.round(+val);if(val===""||!(v>=0)){toast("工期請填 0 以上的整數");return}if(v>MAXD){toast("工期最多 "+MAXD+" 天，請確認是否多打了位數");return}
           if(auto==="start"){const ns=c.ef-v;if(!setStart(cal.real?ns:cal.ord(ns)))return}
           t.dur=v;t.tail=0}
         else if(f==="start"){const v=d2n(val);if(isNaN(v))return;
@@ -1325,7 +1335,7 @@ function applyEdit(id,f,val,autoOverride){const i=ix(id);if(i<0)return;const t=T
           else{if(v<c.es){toast("完成日期不能早於開始日期");return}t.dur=v-c.es+1;t.tail=0}}}
       else if(cal.free){ // 日期不受限：開始、完成照填的日期，工期數的是區間內計入工期的天數
         const tail=t.tail||0;
-        if(f==="dur"){const v=Math.round(+val);if(val===""||!(v>=0)){toast("工期請填 0 以上的整數");return}
+        if(f==="dur"){const v=Math.round(+val);if(val===""||!(v>=0)){toast("工期請填 0 以上的整數");return}if(v>MAXD){toast("工期最多 "+MAXD+" 天，請確認是否多打了位數");return}
           if(auto==="start"){const ns=cal.back(c.ef,v,0),r=cal.fit(ns,c.ef);if(!setStart(ns))return;t.dur=r.dur;t.tail=r.tail}else{t.dur=v;t.tail=0}}
         else if(f==="start"){const v=d2n(val);if(isNaN(v))return;
           if(auto==="dur"){if(v>=c.ef&&c.ef>c.es){toast("開始日期不能晚於完成日期");return}if(!setStart(v))return;const r=cal.fit(v,Math.max(c.ef,v));t.dur=r.dur;t.tail=r.tail}
@@ -1333,7 +1343,7 @@ function applyEdit(id,f,val,autoOverride){const i=ix(id);if(i<0)return;const t=T
         else{const v=d2n(val);if(isNaN(v))return;
           if(auto==="start"){const ns=cal.back(v+1,t.dur,0),r=cal.fit(ns,v+1);if(!setStart(ns))return;t.dur=r.dur;t.tail=r.tail}
           else{if(v<c.es){toast("完成日期不能早於開始日期");return}const r=cal.fit(c.es,v+1);t.dur=r.dur;t.tail=r.tail}}}
-      else if(f==="dur"){const v=Math.round(+val);if(val===""||!(v>=0)){toast("工期請填 0 以上的整數");return}
+      else if(f==="dur"){const v=Math.round(+val);if(val===""||!(v>=0)){toast("工期請填 0 以上的整數");return}if(v>MAXD){toast("工期最多 "+MAXD+" 天，請確認是否多打了位數");return}
         if(auto==="start"&&!setStart(c.oef-v))return;t.dur=v}
       else if(f==="start"){const v=d2n(val);if(isNaN(v))return;const no=cal.ord(v);
         if(!cal.real&&cal.isOff(v))toast(fmt(v)+" 不計工期，已排到下一個計入工期的日子");
@@ -1534,7 +1544,8 @@ function toggleCalDay(id){const i=ix(id);if(i<0)return;if(M.C[i].summary){toast(
 $("bCalDay").onclick=()=>{const i=need();if(i>=0)toggleCalDay(T()[i].id)};
 $("bAdd").onclick=()=>mutate(()=>{const i=ix(selId),id=S.nextId++;
   const t={id,name:"新工項",level:0,start:n2d(M.ps),dur:30,weight:0,pct:0,preds:[],owner:"",note:"",calDay:false};
-  if(i>=0){t.level=T()[i].level;t.start=n2d(M.C[i].es);T().splice(subEnd(i),0,t)}else T().push(t);select(id)});
+  if(i>=0){t.level=T()[i].level;t.start=n2d(M.C[i].es);T().splice(subEnd(i),0,t)}else T().push(t);select(id);
+  setTimeout(()=>{const el=$("f-"+id+"-name");if(el){el.focus();el.select()}},0)});   // 新增後直接可以打名稱
 $("bAddMs").onclick=()=>mutate(()=>{const i=ix(selId),id=S.nextId++;
   const t={id,name:"新里程碑",level:0,start:i>=0?n2d(Math.max(M.C[i].es,M.C[i].ef-1)):n2d(M.ps),dur:0,weight:0,pct:0,preds:i>=0&&!M.C[i].summary?[{id:T()[i].id,type:"FS",lag:0}]:[],owner:"",note:"",calDay:false};
   if(i>=0){t.level=T()[i].level;T().splice(subEnd(i),0,t)}else T().push(t);select(id);toast("已新增 0 天里程碑（◆）")});
@@ -1946,21 +1957,23 @@ function parseMspXml(txt){
 }
 function parseCsvRows(txt){
   const rows=[],s=txt.replace(/^\uFEFF/,"");let row=[],cur="",inQ=false;
+  // 分隔符號：看第一列裡逗號、Tab、分號哪個最多（從 Excel 貼到記事本存檔常是 Tab，歐規 Excel 是分號）
+  const l1=s.slice(0,(s+"\n").search(/\r|\n/)),cntOf=ch=>l1.split(ch).length-1,SEP=[",","\t",";"].sort((a,b)=>cntOf(b)-cntOf(a))[0];
   for(let i=0;i<s.length;i++){const ch=s[i];
     if(inQ){if(ch==='"'&&s[i+1]==='"'){cur+='"';i++}else if(ch==='"')inQ=false;else cur+=ch}
     else if(ch==='"')inQ=true;
-    else if(ch===','){row.push(cur.trim());cur=""}
+    else if(ch===SEP){row.push(cur.trim());cur=""}
     else if(ch==='\r'||ch==='\n'){if(ch==='\r'&&s[i+1]==='\n')i++;row.push(cur.trim());if(row.some(x=>x))rows.push(row);row=[];cur=""}
     else cur+=ch}
   row.push(cur.trim());if(row.some(x=>x))rows.push(row);return rows;
 }
 function parseCsvTasks(txt,fname){
-  const rs=parseCsvRows(txt);if(rs.length<2)throw new Error("csv");
+  const rs=parseCsvRows(txt);if(rs.length<2)throw new Error("檔案裡沒有資料列（至少要有一列標題和一列工項）");
   const hdr=rs[0],findCol=(...ks)=>hdr.findIndex(h=>ks.some(k=>h.includes(k)));
-  const iName=findCol("工項","名稱","Name","Task"),iLv=findCol("階層","Level"),iDur=findCol("工期","Duration");
-  const iW=findCol("權重","Weight"),iAmt=findCol("金額","Amount"),iS=findCol("開始","Start"),iE=findCol("完成日期","結束","Finish","End");
+  const iName=findCol("工項","工作項目","工程項目","作業項目","項目名稱","名稱","Name","Task"),iLv=findCol("階層","Level"),iDur=findCol("工期","天數","工作天","Duration");
+  const iW=findCol("權重","比重","Weight"),iAmt=findCol("金額","複價","Amount"),iS=findCol("開始","開工","Start"),iE=findCol("完成日","完工","結束","Finish","End"),iE2=iE>=0?iE:hdr.findIndex((h,k)=>k!==iS&&/^(預定)?完成$/.test(h));
   const iPred=findCol("前置","Pred"),iPct=findCol("完成%","進度","Percent"),iOwn=findCol("負責人","廠商","Owner"),iNote=findCol("備註","Note");
-  if(iName<0)throw new Error("no name col");
+  if(iName<0)throw new Error("第一列找不到工項名稱的標題。第一列請放欄位標題，其中一欄要叫「工項」（或「工作項目」「名稱」）；目前第一列是："+hdr.slice(0,6).join("、").slice(0,60));
   const st=blank();st.name=(fname||"匯入專案").replace(/\.csv$/i,"");st.tasks=[];
   const pending=[];let idx0=1;
   for(let r=1;r<rs.length;r++){const c=rs[r];
@@ -1969,9 +1982,9 @@ function parseCsvTasks(txt,fname){
     if(r===1&&c[0]==="0"){st.name=nm;continue}
     const id=idx0++;
     const lv=iLv>=0&&c[iLv]!==""?Math.max(0,(+c[iLv]||1)-1):0;
-    let sIso=iS>=0?parseDate(c[iS],todayNum()):null,eIso=iE>=0?parseDate(c[iE],todayNum()):null;
+    let sIso=iS>=0?parseDate(c[iS],todayNum()):null,eIso=iE2>=0?parseDate(c[iE2],todayNum()):null;
     if(iS>=0&&c[iS]&&!sIso&&(sIso=nearDate(c[iS],todayNum())))importWarn.push("第 "+(r+1)+" 列「"+nm.slice(0,16)+"」開始日 "+c[iS]+" 不存在，已改為 "+fmt(d2n(sIso)));
-    if(iE>=0&&c[iE]&&!eIso&&(eIso=nearDate(c[iE],todayNum())))importWarn.push("第 "+(r+1)+" 列「"+nm.slice(0,16)+"」完成日 "+c[iE]+" 不存在，已改為 "+fmt(d2n(eIso)));
+    if(iE2>=0&&c[iE2]&&!eIso&&(eIso=nearDate(c[iE2],todayNum())))importWarn.push("第 "+(r+1)+" 列「"+nm.slice(0,16)+"」完成日 "+c[iE2]+" 不存在，已改為 "+fmt(d2n(eIso)));
     if((iS>=0&&c[iS]&&!sIso)||(iE>=0&&c[iE]&&!eIso))throw new Error("第 "+(r+1)+" 列日期無效");if(sIso&&eIso&&d2n(eIso)<d2n(sIso))throw new Error("第 "+(r+1)+" 列完成日早於開始日");
     let dur=iDur>=0&&c[iDur]!==""?Math.max(0,Math.round(+c[iDur].replace(/[^\d.-]/g,"")||0)):(sIso&&eIso?Math.max(1,d2n(eIso)-d2n(sIso)+1):10);
     const weight=iW>=0?Math.max(0,+String(c[iW]||"").replace(/[^\d.]/g,"")||0):0;
@@ -1990,16 +2003,20 @@ function showImportWarn(){if(!importWarn.length)return;const ul=document.createE
   importWarn.forEach(w=>{const li=document.createElement("li");li.textContent=w;ul.appendChild(li)});
   overlay("檔案已開啟，但有 "+importWarn.length+" 個日期在月曆上不存在，已自動改成當月最後一天，請確認：",ul);importWarn=[]}
 $("fOpen").addEventListener("change",async e=>{importWarn=[];const f=e.target.files[0];e.target.value="";if(!f)return;
-  const txt=await f.text(),low=f.name.toLowerCase();
+  const low=f.name.toLowerCase(),buf=new Uint8Array(await f.arrayBuffer());
+  const isZip=buf[0]===0x50&&buf[1]===0x4b,isBin=!isZip&&buf.subarray(0,512).some(b=>b===0);
+  if(isZip||isBin||/\.(xlsx?|xlsm|docx?|pdf|png|jpe?g|mpp)$/.test(low)){toast(/\.xlsx?$|\.xlsm$/.test(low)||isZip?"不能直接開 Excel 檔。請在 Excel 另存新檔，存檔類型選「CSV (逗號分隔)」，再開啟那個 .csv":low.endsWith(".mpp")?"不能直接開 .mpp。請在 MS Project 另存新檔，存檔類型選「XML 格式」，再開啟那個 .xml":"這個檔案不是進度表資料。可開啟的檔案：本工具存的 .json、MS Project 的 .xml、Excel 另存的 .csv");return}
+  // 編碼：先當 UTF-8 讀，讀不通（Excel 中文版預設把 CSV 存成 Big5）就改用 Big5
+  let txt;try{txt=new TextDecoder("utf-8",{fatal:true}).decode(buf)}catch(e1){try{txt=new TextDecoder("big5").decode(buf)}catch(e2){txt=new TextDecoder().decode(buf)}}
   if(low.endsWith(".xml")||txt.trimStart().startsWith("<?xml")||txt.trimStart().startsWith("<Project")){
     try{const st=parseMspXml(txt);st.sample=false;addProject(st);toast("已匯入 MS Project XML（共 "+st.tasks.length+" 項），存成新專案")}
-    catch(err){toast("無法解析 XML："+(err.message||"請確認是 MS Project 匯出的 .xml 檔"))}return}
+    catch(err){const m=err.message||"";toast(m==="xml"?"這個 XML 檔內容不完整或已損壞，無法讀取":m==="no tasks"?"這個 XML 裡找不到工項，請確認是 MS Project「另存新檔 → XML 格式」存出來的檔":"無法匯入 XML："+(m||"請確認是 MS Project 匯出的 .xml 檔"))}return}
   if(low.endsWith(".csv")){
     try{const st=parseCsvTasks(txt,f.name);st.sample=false;addProject(st);toast("已匯入 CSV（共 "+st.tasks.length+" 項），存成新專案");showImportWarn()}
-    catch(err){toast("無法解析 CSV："+(err.message||"請確認包含「工項」標題欄且為 UTF-8 編碼"))}return}
+    catch(err){toast("無法匯入 CSV："+(err.message||"請確認第一列有「工項」標題欄"))}return}
   try{const o=JSON.parse(txt);
     if(o&&o.type==="gantt-backup"&&Array.isArray(o.projects)){const projects=o.projects.map(validateImport);if(!projects.length)throw new Error("空白備份");for(const st of projects){st.sample=false;addProject(st,true)}render();toast("已從備份檔還原 "+projects.length+" 個專案，都加在「專案」選單裡");showImportWarn();return}
-    const st=validateImport(o);st.sample=false;addProject(st);toast("已開啟 "+f.name+"，存成一個新專案");showImportWarn()}catch(err){toast("無法開啟："+(err.message||"請選擇本工具的 .json、MS Project .xml 或 .csv 檔"))}});
+    const st=validateImport(o);st.sample=false;addProject(st);toast("已開啟 "+f.name+"，存成一個新專案");showImportWarn()}catch(err){toast(err instanceof SyntaxError?"這個檔案不是完整的存檔（內容可能被截斷或不是本工具存的 .json）。可開啟的檔案：本工具存的 .json、MS Project 的 .xml、Excel 另存的 .csv":"無法開啟："+(err.message||"請選擇本工具的 .json、MS Project .xml 或 .csv 檔"))}});
 // 純前端唯讀分享連結（使用瀏覽器原生 deflate-raw 壓縮進 URL hash）
 const toB64u=u8=>{let s="";for(let i=0;i<u8.length;i+=32768)s+=String.fromCharCode.apply(null,u8.subarray(i,i+32768));return btoa(s).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"")};
 const fromB64u=str=>{const s=str.replace(/-/g,"+").replace(/_/g,"/")+"===".slice((str.length+3)%4);const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u};

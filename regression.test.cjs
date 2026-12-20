@@ -79,4 +79,12 @@ assert.equal(storageTest.state.ok,false);
   const r1=p.reschedApply(s3,m);assert.ok(r1.ext>0);m=p.compute(s3);const pe1=m.pe,snap=JSON.stringify(s3.tasks);assert.ok(pe1>pe0);
   const r2=p.reschedApply(s3,m);assert.deepEqual(r2,{moved:0,ext:0,skip:0});assert.equal(JSON.stringify(s3.tasks),snap);
   assert.equal(p.compute(p.sanitize(JSON.parse(JSON.stringify(s3)))).pe,pe1);}
-console.log('PASS: syntax, sample, milestone boundaries, baseline, date validation, constraints, float, reschedule, duplicate ID, cycles and storage failures');
+// ---- 匯入容錯：分隔符號、標題別名、民國日期、工期與延遲上限、重複前置 ----
+{const a1=p.parseCsvTasks('項次;工作項目;開始;完成\n1;假設工程;115/3/2;115/3/31\n2;管線埋設;115.4.1;115.6.30','a.csv');
+  assert.equal(a1.tasks.length,2);assert.equal(a1.tasks[0].start,'2026-03-02');assert.equal(a1.tasks[0].dur,30);assert.equal(a1.tasks[1].start,'2026-04-01');
+  const a2=p.parseCsvTasks('Name\tDuration\tStart\nDesign\t30\t03/04/2026','b.csv');assert.equal(a2.tasks[0].start,'2026-03-04');
+  assert.throws(()=>p.parseCsvTasks('設計,30,2026/3/2\n施工,60,2026/4/1','c.csv'),/找不到工項名稱/);
+  const big=p.blank();big.tasks=[{id:1,name:'A',level:0,start:'2026-03-02',dur:1e9,preds:[]},{id:2,name:'B',level:0,start:'2026-03-02',dur:5,preds:[{id:1,type:'FS',lag:1e9},{id:1,type:'FS',lag:3},{id:1,type:'SS',lag:0}]}];
+  const sb=p.sanitize(big);assert.equal(sb.tasks[0].dur,36500);assert.equal(sb.tasks[1].preds.length,2);assert.equal(sb.tasks[1].preds[0].lag,36500);
+  const far=p.blank();far.tasks[0].start='9999-01-01';assert.throws(()=>p.validateImport(far),/日期無效/);}
+console.log('PASS: syntax, sample, milestone boundaries, baseline, date validation, constraints, float, reschedule, import tolerance, duplicate ID, cycles and storage failures');

@@ -465,6 +465,18 @@ table.cm td.sub{width:44px;min-width:44px;font-weight:700}
       </div>
     </div>
     <div class="panel">
+      <h2>估驗計價紀錄</h2>
+      <p>每期估驗填一筆「本期估驗金額」，會自動累計並換算成佔契約總價的百分比，和當日的預定、實際進度對照；甘特圖上以紫色虛線畫出累計估驗曲線。契約總價取自「權重計算」的總價，沒填時用各工項金額合計。</p>
+      <div class="tblwrap"><table class="rec" id="payTable"></table></div>
+      <div class="addrec">
+        <label class="field" for="payDate">估驗日期<input id="payDate" type="date"></label>
+        <label class="field" for="payAmt">本期估驗金額<input id="payAmt" type="number" min="1" step="1" style="width:140px"></label>
+        <label class="field" for="payNote">備註<input id="payNote" type="text" style="width:150px" placeholder="例：第 3 期"></label>
+        <button id="bPayAdd" class="primary">加入紀錄</button>
+        <label class="chk" for="cPay"><input type="checkbox" id="cPay">在圖上畫累計估驗曲線</label>
+      </div>
+    </div>
+    <div class="panel">
       <h2>停工／展延紀錄</h2>
       <p>「展延」會把完工期限往後加上核定的天數。「停工」期間不計工期（有使用工期管理表時，工項會自動避開這段期間），完工期限也跟著順延。每筆可以記核定文號，匯出 Excel 時會附一張紀錄表。</p>
       <div class="tblwrap"><table class="rec" id="extTable"></table></div>
@@ -725,6 +737,7 @@ function sanitize(o){
   st.barMode=["crit","phase","single"].includes(o.barMode)?o.barMode:"crit";
   st.barLabel=["none","pct","name","both"].includes(o.barLabel)?o.barLabel:"none";
   st.footMode=["auto","month"].includes(o.footMode)?o.footMode:"auto";
+  st.pay=(Array.isArray(o.pay)?o.pay:[]).map(x=>x&&!isNaN(d2n(x.date))&&+x.amt>0?{date:x.date,amt:Math.round(+x.amt),note:String(x.note||"").slice(0,80)}:null).filter(Boolean).sort((a,b)=>a.date<b.date?-1:1).slice(0,300);
   st.ext=(Array.isArray(o.ext)?o.ext:[]).map(x=>{if(!x)return null;const stop=x.kind==="stop",a=d2n(x.s),b=d2n(x.e);if(stop&&(isNaN(a)||isNaN(b)||b<a||b-a>MAXD))return null;
     const days=stop?b-a+1:Math.min(MAXD,Math.max(0,Math.round(+x.days||0)));if(!stop&&!days)return null;
     return {kind:stop?"stop":"ext",s:stop?x.s:"",e:stop?x.e:"",days,doc:String(x.doc||"").slice(0,80),date:isNaN(d2n(x.date))?"":x.date,note:String(x.note||"").slice(0,120)}}).filter(Boolean).slice(0,200);
@@ -931,6 +944,8 @@ function compute(st){
       if(lm.days>0){dl=cal.cday(cal.cnt(s0)+lm.days+addD-1);dl0=cal.cday(cal.cnt(s0)+lm.days-1)}
       if(lm.date&&!isNaN(d2n(lm.date))){const d0=d2n(lm.date),d=d0+extDays+stopDays;dl=dl==null?d:Math.min(dl,d);dl0=dl0==null?d0:Math.min(dl0,d0)}
       m.deadline0=dl0;m.extDays=extDays;m.stopDays=stopDays;
+      // 估驗計價：累計估驗金額 ÷ 契約總價（沒填總價就用各工項金額合計）
+      {const tot=(st.price&&st.price.total>0?st.price.total:0)||amtTotal||0;let cum=0;m.payBase=tot;m.pays=(st.pay||[]).map(x=>{cum+=x.amt;return {d:d2n(x.date),amt:x.amt,cum,p:tot>0?Math.min(100,cum/tot*100):null,note:x.note}})}
       m.deadline=dl;m.limDays=lm.days>0?lm.days:0;m.late=dl!=null?(pe-1)-dl:0;m.lateOrd=dl!=null?cal.cnt(pe)-cal.cnt(dl+1):0}
     if(m.deadline!=null&&m.deadline>=m.t1){const d1=new Date(m.deadline*DAY);let y=m.months[m.months.length-1].y,mo=m.months[m.months.length-1].m+1;if(mo>11){mo=0;y++}
       while(y<d1.getUTCFullYear()||(y===d1.getUTCFullYear()&&mo<=d1.getUTCMonth())){m.months.push({y,m:mo,s:Math.round(Date.UTC(y,mo,1)/DAY),e:Math.round(Date.UTC(y,mo+1,1)/DAY)});mo++;if(mo>11){mo=0;y++}}
@@ -1001,7 +1016,7 @@ function legendItems(P){const mode=S.barMode||"crit",L=[];
   else{if(S.show.crit)L.push([P.crit,"要徑工項","bar"]);L.push([P.bar,"一般工項","bar"],[P.summary,"摘要","bar"])}
   if(S.baseline&&S.show.baseline!==false)L.push(["#94a3b8",(S.baseline.name||"原核定")+"基準","bar"]);
   if(S.show.done)L.push([P.done,"已完成部分","done"]);
-  if(S.show.curve){L.push([P.plan,"預定進度","line"],[P.actual,"實際進度","line"]);if(S.baseline&&S.show.baseline!==false)L.push(["#64748b","基準曲線","dash"])}
+  if(S.show.curve){L.push([P.plan,"預定進度","line"],[P.actual,"實際進度","line"]);if(S.show.pay!==false&&M.pays.length&&M.payBase>0)L.push(["#8a4fd3","累計估驗","dash"]);if(S.baseline&&S.show.baseline!==false)L.push(["#64748b","基準曲線","dash"])}
   if(S.show.today!==false)L.push([P.today,"資料日期 "+fmt(M.sd),"dash"]);
   if(S.show.now)L.push(["#7c3aed","今天 "+fmt(todayNum()),"dash"]);
   if(S.show.pline)L.push([P.today,"進度線（落後往左折）","line"]);
@@ -1147,6 +1162,8 @@ function chartSvg(P,ppd,show,opt){opt=opt||{};
     pts+=` ${f(X(M.pe))},${f(cy(100))}`;
     s+=`<polyline points="${pts}" fill="none" stroke="${P.plan}" stroke-width="2" stroke-linejoin="round" pointer-events="none"/>`;
     if(!opt.forExport)s+=`<polyline data-tip-curve="1" points="${pts}" fill="none" stroke="transparent" stroke-width="12" style="cursor:crosshair"/>`;
+    if(show.pay!==false&&M.pays.length&&M.payBase>0){const pp=[[M.ps-1,0]].concat(M.pays.filter(q=>q.d>=T0-1&&q.d<T1).map(q=>[q.d,q.p]));
+        s+=`<polyline points="${pp.map(q=>f(X(q[0]+1))+","+f(cy(q[1]))).join(" ")}" fill="none" stroke="#8a4fd3" stroke-width="1.8" stroke-dasharray="2 3" stroke-linejoin="round" pointer-events="none"/>`+pp.slice(1).map(q=>`<rect x="${f(X(q[0]+1)-2.6)}" y="${f(cy(q[1])-2.6)}" width="5.2" height="5.2" fill="#8a4fd3" stroke="${P.bg}" stroke-width=".8" pointer-events="none"/>`).join("")}
     if(M.recs.length){let ap=M.recs[0].d>=M.ps&&M.recs[0].p>0?`${f(X(M.ps))},${f(cy(0))} `:"";
       ap+=M.recs.map(r=>`${f(X(r.d+1))},${f(cy(r.p))}`).join(" ");
       s+=`<polyline points="${ap}" fill="none" stroke="${P.actual}" stroke-width="2.2" stroke-linejoin="round" pointer-events="none"/>`;
@@ -1287,6 +1304,12 @@ function render(){
   for(const x of recs){const p=plannedAt(M,x.d),df=x.r.pct-p;
     rt+=`<tr><td>${fmt(x.d)}</td><td><input id="rec-${x.i}" data-rec="${x.i}" type="number" min="0" max="100" step="0.01" value="${x.r.pct}" aria-label="累計實際進度"></td><td>${num(p)}</td><td class="${df<-0.005?"neg":"pos"}">${(df>=0?"+":"")+num(df)}</td><td><button data-recdel="${x.i}" title="刪除這筆">刪除</button></td></tr>`}
   $("recTable").innerHTML=rt;
+  {let pt=`<tr><th>期別</th><th>估驗日期</th><th>本期金額</th><th>累計金額</th><th>累計估驗 %</th><th>當日預定 %</th><th>當日實際 %</th><th>估驗−實際</th><th>備註</th><th></th></tr>`;
+    if(!M.pays.length)pt+=`<tr><td colspan="10" style="text-align:left;color:var(--muted)">還沒有紀錄。</td></tr>`;
+    M.pays.forEach((q,k)=>{const pl=plannedAt(M,q.d),ac=actualAt(M,q.d),g=q.p!=null&&ac!=null?q.p-ac:null;
+      pt+=`<tr><td>${k+1}</td><td>${fmt(q.d)}</td><td style="text-align:right">${Math.round(q.amt).toLocaleString("en-US")}</td><td style="text-align:right">${Math.round(q.cum).toLocaleString("en-US")}</td><td>${q.p==null?"—":num(q.p)}</td><td>${num(pl)}</td><td>${ac==null?"—":num(ac)}</td><td class="${g!=null&&g<-0.005?"neg":"pos"}">${g==null?"—":(g>=0?"+":"")+num(g)}</td><td style="text-align:left">${esc(q.note)}</td><td><button data-paydel="${k}" title="刪除這筆">刪除</button></td></tr>`});
+    if(M.pays.length)pt+=`<tr><td colspan="10" style="text-align:left;font-weight:700">${M.payBase>0?"契約總價 "+Math.round(M.payBase).toLocaleString("en-US")+"；累計估驗 "+Math.round(M.pays[M.pays.length-1].cum).toLocaleString("en-US")+"（"+num(M.pays[M.pays.length-1].p)+"%），未估驗 "+Math.round(Math.max(0,M.payBase-M.pays[M.pays.length-1].cum)).toLocaleString("en-US"):"尚未設定契約總價，無法換算百分比。請到「權重計算」填總價或各工項金額"}</td></tr>`;
+    $("payTable").innerHTML=pt;$("cPay").checked=S.show.pay!==false}
   {let et=`<tr><th>類型</th><th>期間／天數</th><th>核定文號</th><th>核定日期</th><th>事由</th><th></th></tr>`;const ex=S.ext||[];
     if(!ex.length)et+=`<tr><td colspan="6" style="text-align:left;color:var(--muted)">還沒有紀錄。</td></tr>`;
     ex.forEach((x,k)=>{et+=`<tr><td>${x.kind==="stop"?"停工":"展延"}</td><td>${x.kind==="stop"?fmt(d2n(x.s))+" ～ "+fmt(d2n(x.e))+"（"+x.days+" 天）":x.days+" 天"}</td><td>${esc(x.doc)}</td><td>${x.date?fmt(d2n(x.date)):""}</td><td style="text-align:left">${esc(x.note)}</td><td><button data-exdel="${k}" title="刪除這筆">刪除</button></td></tr>`});
@@ -1710,6 +1733,7 @@ function buildReportText(){
   lines.push(`預定進度：${num(pl)}%｜實際進度：${ac==null?"尚無紀錄":num(ac)+"%"}｜差異：${df==null?"—":(df>=0?"超前 +":"落後 ")+num(df)+"%"}`);
   if(S.baseline){const bpl=baselineAt(S,M.sd),dd=M.pe-S.baseline.pe;
     lines.push(`基準對照（${S.baseline.name}）：原預定完工 ${fmt(S.baseline.pe-1)}（${dd===0?"一致":dd>0?"展延 "+dd+" 天":"提前 "+Math.abs(dd)+" 天"}）${bpl!=null?"，原預定進度 "+num(bpl)+"%":""}`)}
+  if(M.pays.length){const q=M.pays[M.pays.length-1];lines.push(`估驗計價：已估驗 ${M.pays.length} 期，累計 ${Math.round(q.cum).toLocaleString("en-US")} 元${q.p!=null?"（佔契約 "+num(q.p)+"%）":""}，最近一期 ${fmt(q.d)}。`)}
   if(M.extDays||M.stopDays)lines.push(`停工／展延：展延 ${M.extDays} 天、停工 ${M.stopDays} 天${M.deadline!=null?"；完工期限 "+(M.deadline0!=null?fmt(M.deadline0)+" → ":"")+fmt(M.deadline):""}。`);
   if(M.deadline!=null&&M.late>0)lines.push(`⚠ 預定完工日超過完工期限（${fmt(M.deadline)}）${M.late} 個日曆天。`);
   if(M.delays.length){lines.push("","主要落後工項（依全案影響度排序）：");
@@ -1804,6 +1828,11 @@ $("bRecAdd").onclick=()=>{const d=$("recDate").value,p=+$("recPct").value;if(isN
   mutate(()=>setRec(d,p));$("recPct").value=""};
 $("bRecNow").onclick=()=>mutate(()=>{setRec(S.statusDate,+num(M.actualNow));toast("已記錄 "+fmt(M.sd)+" 實際進度 "+num(M.actualNow)+"%")});
 $("recTable").addEventListener("change",e=>{const k=e.target.dataset.rec;if(k==null)return;const v=+e.target.value;if(!(v>=0&&v<=100)){toast("請填 0 到 100");render();return}setTimeout(()=>mutate(()=>{S.actuals[+k].pct=v}),0)});
+$("bPayAdd").onclick=()=>{const d=$("payDate").value,a=Math.round(+$("payAmt").value);if(isNaN(d2n(d))){toast("請選估驗日期");return}if(!(a>0)){toast("請填本期估驗金額");return}
+  mutate(()=>{(S.pay=S.pay||[]).push({date:d,amt:a,note:$("payNote").value.trim()});S.pay.sort((x,y)=>x.date<y.date?-1:1)});["payDate","payAmt","payNote"].forEach(k=>$(k).value="");
+  const q=M.pays[M.pays.length-1];toast("已加入估驗紀錄；累計估驗 "+Math.round(q.cum).toLocaleString("en-US")+(q.p!=null?"（佔契約 "+num(q.p)+"%）":"")+(M.payBase>0&&q.cum>M.payBase?"。注意：累計金額已超過契約總價":""))};
+$("payTable").addEventListener("click",e=>{const k=e.target.dataset.paydel;if(k!=null)mutate(()=>{S.pay.splice(+k,1)})});
+$("cPay").onchange=e=>mutate(()=>{S.show.pay=e.target.checked},{noUndo:true});
 $("exKind").onchange=()=>{const stop=$("exKind").value==="stop";$("exS").disabled=$("exE").disabled=!stop;$("exDays").disabled=stop};
 $("bExAdd").onclick=()=>{const stop=$("exKind").value==="stop",a=$("exS").value,b=$("exE").value,dy=Math.round(+$("exDays").value);
   if(stop){if(isNaN(d2n(a))||isNaN(d2n(b))){toast("請填停工起日與迄日");return}if(d2n(b)<d2n(a)){toast("停工迄日不能早於起日");return}}
@@ -2584,6 +2613,10 @@ async function buildXlsx(){await loadLib("lib/exceljs.min.js",()=>!!window.Excel
     Object.assign(w5.getCell(TR,3),{value:{formula:leafRefs.join("+")||"0",result:Math.round(M.amtTotal)},numFmt:"#,##0",font:ft({bold:true}),border:bd});
     Object.assign(w5.getCell(TR,4),{value:{formula:"C"+TR+"/$C$"+BR+"*100",result:+num(M.amtTotal/(M.priceBase||M.amtTotal)*100)},numFmt:"0.00",font:ft({bold:true}),border:bd})}
   /* 4. 實際進度紀錄 */
+  if(M.pays.length){const w7=wb.addWorksheet("估驗計價紀錄");w7.columns=[{width:7},{width:14},{width:16},{width:16},{width:12},{width:12},{width:12},{width:24}];
+    ["期別","估驗日期","本期金額","累計金額","累計估驗%","當日預定%","當日實際%","備註"].forEach((h,i)=>Object.assign(w7.getCell(1,i+1),{value:h,font:ft({bold:true}),alignment:ctr,fill:fill(P.head),border:bd}));
+    M.pays.forEach((q,k)=>{const R=k+2,ac=actualAt(M,q.d);[k+1,D(q.d),q.amt,{formula:k?"D"+(R-1)+"+C"+R:"C"+R,result:q.cum},q.p==null?null:+num(q.p),+num(plannedAt(M,q.d)),ac==null?null:+num(ac),q.note].forEach((v,j)=>{const c=w7.getCell(R,j+1);c.value=v;c.font=ft();c.border=bd;c.numFmt=j===1?"yyyy/m/d":j===2||j===3?"#,##0":j>=4&&j<=6?"0.00":undefined;c.alignment={horizontal:j===7?"left":j===0||j===1?"center":"right",vertical:"middle"}})});
+    const r=M.pays.length+3;w7.mergeCells(r,1,r,8);Object.assign(w7.getCell(r,1),{value:"契約總價 "+Math.round(M.payBase).toLocaleString("en-US"),font:ft({bold:true})})}
   if((S.ext||[]).length){const w6=wb.addWorksheet("停工展延紀錄");w6.columns=[{width:8},{width:14},{width:14},{width:10},{width:24},{width:14},{width:36}];
     ["類型","起日","迄日","天數","核定文號","核定日期","事由"].forEach((h,i)=>Object.assign(w6.getCell(1,i+1),{value:h,font:ft({bold:true}),alignment:ctr,fill:fill(P.head),border:bd}));
     S.ext.forEach((x,k)=>{[x.kind==="stop"?"停工":"展延",x.s?D(d2n(x.s)):null,x.e?D(d2n(x.e)):null,x.days,x.doc,x.date?D(d2n(x.date)):null,x.note].forEach((v,j)=>{const c=w6.getCell(k+2,j+1);c.value=v;c.font=ft();c.border=bd;if(j===1||j===2||j===5)c.numFmt="yyyy/m/d";c.alignment={horizontal:j===6||j===4?"left":"center",vertical:"middle"}})});

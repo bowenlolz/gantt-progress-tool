@@ -200,6 +200,9 @@ details.sub[open]>summary::before{content:"▾ "}
 .lfoot.p{color:var(--plan)} .lfoot.a{color:var(--actual)}
 svg{display:block}
 #chart rect[data-bar]{cursor:grab;touch-action:none}
+#chart .lk{fill:#fff;stroke:#2443c7;stroke-width:1.6;cursor:crosshair;opacity:.3;transition:opacity .12s}
+#chart g:hover>.lk,#chart .lk:hover,#chart.linking .lk{opacity:1}
+#chart .lk-over{outline:2px solid #2443c7;outline-offset:1px}
 #chart.dragging,#chart.dragging rect[data-bar]{cursor:grabbing}
 .panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:14px}
 .panel{background:var(--surface);border:1px solid var(--grid);border-radius:4px;padding:14px 16px;min-width:0;overflow:hidden}
@@ -1170,6 +1173,24 @@ function syncSelUi(){
   const bb=$("batchBar");
   if(bb){bb.hidden=mc<2;$("batchCnt").textContent=mc}
 }
+// 長條右端的小圓點：按住拖到另一個工項的長條上放開，就把它設成那個工項的前置（完成後才開始）
+function addLinkHandles(){const NS="http://www.w3.org/2000/svg";document.querySelectorAll("#chart rect[data-bar]").forEach(r=>{const i=ix(+r.dataset.bar);if(i<0||M.C[i].summary)return;
+    const c=document.createElementNS(NS,"circle");c.setAttribute("cx",+r.getAttribute("x")+ +r.getAttribute("width")+6);c.setAttribute("cy",+r.getAttribute("y")+ +r.getAttribute("height")/2);c.setAttribute("r",4.5);c.setAttribute("class","lk");c.dataset.link=r.dataset.bar;
+    const t=document.createElementNS(NS,"title");t.textContent="按住拖到另一個工項上，建立前置關係";c.appendChild(t);r.parentNode.appendChild(c)})}
+let lkDrag=null;
+document.addEventListener("pointerdown",e=>{const h=e.target.closest&&e.target.closest("#chart [data-link]");if(!h||e.button)return;e.preventDefault();e.stopPropagation();
+  const sv=h.ownerSVGElement,NS="http://www.w3.org/2000/svg",ln=document.createElementNS(NS,"line"),x=+h.getAttribute("cx"),y=+h.getAttribute("cy");
+  ln.setAttribute("x1",x);ln.setAttribute("y1",y);ln.setAttribute("x2",x);ln.setAttribute("y2",y);ln.setAttribute("stroke","#2443c7");ln.setAttribute("stroke-width","2");ln.setAttribute("stroke-dasharray","5 3");ln.setAttribute("pointer-events","none");sv.appendChild(ln);
+  lkDrag={from:+h.dataset.link,ln,sv,over:null};$("chart").classList.add("linking")},true);
+document.addEventListener("pointermove",e=>{if(!lkDrag)return;const pt=lkDrag.sv.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;const q=pt.matrixTransform(lkDrag.sv.getScreenCTM().inverse());lkDrag.ln.setAttribute("x2",q.x);lkDrag.ln.setAttribute("y2",q.y);
+  const el=document.elementFromPoint(e.clientX,e.clientY),b=el&&el.closest&&el.closest("#chart [data-bar]");if(lkDrag.over&&lkDrag.over!==b)lkDrag.over.classList.remove("lk-over");lkDrag.over=b&&+b.dataset.bar!==lkDrag.from?b:null;if(lkDrag.over)lkDrag.over.classList.add("lk-over")});
+document.addEventListener("pointerup",e=>{if(!lkDrag)return;const d=lkDrag;lkDrag=null;d.ln.remove();$("chart").classList.remove("linking");if(d.over)d.over.classList.remove("lk-over");
+  if(!d.over)return;const to=+d.over.dataset.bar,ti=ix(to),fi=ix(d.from);if(ti<0||fi<0)return;
+  if(M.C[ti].summary){toast("大項不能設前置，請拖到細項的長條上");return}
+  if(T()[ti].preds.some(p=>p.id===d.from)){toast("第 "+(ti+1)+" 項已經把第 "+(fi+1)+" 項設為前置了");return}
+  const pe0=M.pe;mutate(()=>{T()[ti].preds.push({id:d.from,type:"FS",lag:0})});
+  const t2=T()[ix(to)];if(!t2||!t2.preds.some(p=>p.id===d.from))return;   // 會繞成一圈時 mutate 已自動取消並提示
+  toast("已把第 "+(fi+1)+" 項設為第 "+(ti+1)+" 項的前置（完成後才開始）"+(M.pe!==pe0?"；預定完工日 "+fmt(pe0-1)+" → "+fmt(M.pe-1):"")+"。要改成 SS／FF 或加延遲，請改「前置」欄")});
 let rowListDirty=true;
 function fillRowList(){if(!rowListDirty)return;rowListDirty=false;const rl=$("rowList"),rst=rl.scrollTop;
   rl.innerHTML=`<label class="chk" for="rw-root" style="padding-left:6px;font-weight:700"><input type="checkbox" id="rw-root" data-root="1"${S.show.root===false?"":" checked"}>0　${esc(S.name)}（整體）</label>`+S.tasks.map((t,i)=>`<label class="chk" for="rw-${t.id}" style="padding-left:${6+t.level*12}px${M.C[i].summary?";font-weight:700":""}"><input type="checkbox" id="rw-${t.id}" data-row="${t.id}"${t.hidden?"":" checked"}>${i+1}　${esc(t.name)}</label>`).join("");rl.scrollTop=rst;}
@@ -1182,6 +1203,7 @@ function render(){
   const pax=S.show.curve&&M.W?`<div class="pax" style="--pl:${lw}px">${[0,20,40,60,80,100].map(q=>{const top=Math.max(HH+2,Math.min(HH+ch.bodyH-15,cyp(q)-7));return `<span style="top:${top.toFixed(0)}px">${q}%</span>`}).join("")}</div>`:"";
   $("chart").innerHTML=pax+`<div class="chead" style="height:${HH}px"><svg xmlns="http://www.w3.org/2000/svg" width="${cw}" height="${HH}" viewBox="0 0 ${cw} ${HH}" font-family="inherit" aria-hidden="true">${ch.inner}</svg></div>`+
     `<svg id="chartBodySvg" xmlns="http://www.w3.org/2000/svg" width="${cw}" height="${ch.H-HH}" viewBox="0 ${HH} ${cw} ${ch.H-HH}" font-family="inherit" role="img" aria-label="甘特圖與進度曲線">${ch.inner}</svg>`;
+  addLinkHandles();
   // 左側表格
   const L=$("left"),cols=S.cols||(S.cols=defCols());
   CK.forEach(k=>{L.classList.toggle("h-"+k,!cols[k]);const el=$("cc-"+k);if(el)el.checked=!!cols[k]});
@@ -1618,8 +1640,8 @@ $("bBatchPct").onclick=()=>{const v=Number($("batchPct").value);if($("batchPct")
   mutate(()=>{let n=0;for(const x of batchList())if(!M.C[x.i].summary){x.t.pct=v;n++}toast("已批次設定 "+n+" 個工項完成% 為 "+v+"%")})};
 $("bBatchOwner").onclick=()=>{const v=$("batchOwner").value.trim();mutate(()=>{const l=batchList();for(const x of l)x.t.owner=v;if(S.cols)S.cols.owner=true;toast("已把 "+l.length+" 列的負責人設為「"+(v||"（空白）")+"」")})};
 $("bBatchLink").onclick=()=>{const l=batchList().filter(x=>!M.C[x.i].summary);if(l.length<2){toast("請至少選兩個工項（大項不能設前置）");return}
-  const before=JSON.stringify(S.tasks);mutate(()=>{for(let k=1;k<l.length;k++){const t=l[k].t,pid=l[k-1].t.id;if(!t.preds.some(p=>p.id===pid))t.preds.push({id:pid,type:"FS",lag:0})}});
-  if(M.cycle){S.tasks=JSON.parse(before);undo.pop();M=compute(S);persist();render();toast("這樣串聯會讓前置關係繞成一圈，已取消");return}
+  const snap=JSON.stringify(S.tasks.map(t=>t.preds));mutate(()=>{for(let k=1;k<l.length;k++){const t=l[k].t,pid=l[k-1].t.id;if(!t.preds.some(p=>p.id===pid))t.preds.push({id:pid,type:"FS",lag:0})}});
+  if(JSON.stringify(S.tasks.map(t=>t.preds))===snap)return;   // 已經串好了，或會繞成一圈而被自動取消
   toast("已依序串聯 "+l.length+" 個工項（前一項完成後，下一項才開始）；預定完工日 "+fmt(M.pe-1))};
 $("bBatchUnlink").onclick=()=>{const l=batchList(),ids=new Set(l.map(x=>x.t.id));let n=0;mutate(()=>{for(const x of l){const k=x.t.preds.length;x.t.preds=x.t.preds.filter(p=>!ids.has(p.id));n+=k-x.t.preds.length}});
   toast(n?"已取消 "+n+" 條選取工項之間的前置關係（工項維持原本的日期）":"選取的工項彼此之間沒有前置關係")};

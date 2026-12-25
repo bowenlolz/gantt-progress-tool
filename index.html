@@ -570,6 +570,10 @@ table.cm td.sub{width:44px;min-width:44px;font-weight:700}
         <li><b>基準線對照</b>：鎖定「原核定基準」後，調整修正排程或趕工計畫時，甘特圖會以灰條與虛線 S 曲線即時比對原定計畫。</li>
         <li><b>限制條件與截止日</b>：選取工項後按「限制／截止日」，可設不得早於／不得晚於／必須於某日開始或完成；截止日只在圖上標箭頭，超過時亮紅色，不會卡住排程。可在「檢視 → 顯示哪些欄位」打開「限制／截止日」欄直接點選。</li>
         <li><b>浮時、進度線與重排</b>：欄位可加開自由浮時、最晚開始、最晚完成；「檢視」可開啟浮時條與進度線（落後往左折、超前往右折）。篩選列的「重排未完成工項」會把資料日期前沒做完的部分順延到資料日期之後，推算預測完工日，並把原排程存成基準線；可按「復原」取消。</li>
+        <li><b>停工／展延與估驗紀錄</b>：頁面下方的「停工／展延紀錄」可登錄展延天數與停工期間（含核定文號），完工期限會自動順延；「估驗計價紀錄」填每期估驗金額，會換算累計估驗百分比並在圖上畫出曲線。</li>
+        <li><b>多組基準線</b>：「基準線」選單可把目前排程存成多組（原核定、第一次變更、趕工計畫），隨時切換要對照哪一組。</li>
+        <li><b>快速建立前置</b>：長條右端的小圓點按住拖到另一個長條上放開，就建立前置關係；Ctrl／Shift 多選後可用上方的「串聯」「取消連結」一次處理。</li>
+        <li><b>匯入與月報</b>：「開啟／匯入」可直接讀 Excel（.xlsx）；「匯出與存檔」可匯出 A4 一頁的進度月報 PDF。工期設定裡的「匯入假日檔」可補上內建資料沒有的年度。</li>
         <li><b>要徑網狀圖</b>：篩選列右側按「網狀圖」，以節點方塊顯示各工項的最早／最晚起訖、工期與浮時，箭頭為前置關係，要徑以紅色標示；可只顯示要徑，並匯出 PDF 或 PNG 附在施工計畫書。</li>
         <li><b>MS Project 交換</b>：「開啟／匯入」可讀 MS Project 的 .xml（含行事曆、工期、前置、限制條件、截止日）；「匯出與存檔」可匯出 .xml 給 MS Project 開啟。</li>
         <li><b>權重計算與金額分配</b>：按「權重計算」可設定契約總價並扣除職安、品管、稅金、利潤及其他費用；大項金額會自動依細項工期比例分配。</li>
@@ -2167,7 +2171,7 @@ $("fOpen").addEventListener("change",async e=>{importWarn=[];const f=e.target.fi
         try{st=tasksFromRows(rs,f.name)}catch(e2){err=err||e2}});
       if(!st)throw err||new Error("每一張工作表的前 15 列都找不到工項名稱的標題。請確認表格有一列標題，其中一欄叫「工項」（或「工作項目」「名稱」）");
       st.sample=false;addProject(st);toast("已匯入 Excel（共 "+st.tasks.length+" 項），存成新專案。可辨識的欄位：工項、階層、工期、權重、金額、開始、完成、前置、完成%、負責人、備註");showImportWarn()}
-    catch(err){toast("無法匯入 Excel："+(err.message||"請確認檔案沒有加密或損壞"))}return}
+    catch(err){const m=err.message||"";toast("無法匯入 Excel："+(/zip|central directory|password|encrypt/i.test(m)||!m?"檔案已損壞、有密碼保護，或不是真正的 .xlsx。請在 Excel 重新另存一份再試":m))}return}
   if(isZip||isBin||/\.(xlsx?|xlsm|docx?|pdf|png|jpe?g|mpp)$/.test(low)){toast(/\.xls$/.test(low)?"舊版 .xls 不能直接開。請在 Excel 另存成 .xlsx 或「CSV (逗號分隔)」再開啟":/\.xlsx?$|\.xlsm$/.test(low)||isZip?"這個檔案讀不出來。請在 Excel 另存新檔，存檔類型選 .xlsx 或「CSV (逗號分隔)」，再開啟":low.endsWith(".mpp")?"不能直接開 .mpp。請在 MS Project 另存新檔，存檔類型選「XML 格式」，再開啟那個 .xml":"這個檔案不是進度表資料。可開啟的檔案：本工具存的 .json、MS Project 的 .xml、Excel 另存的 .csv");return}
   // 編碼：先當 UTF-8 讀，讀不通（Excel 中文版預設把 CSV 存成 Big5）就改用 Big5
   let txt;try{txt=new TextDecoder("utf-8",{fatal:true}).decode(buf)}catch(e1){try{txt=new TextDecoder("big5").decode(buf)}catch(e2){txt=new TextDecoder().decode(buf)}}

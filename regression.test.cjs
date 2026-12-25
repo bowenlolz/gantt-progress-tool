@@ -9,7 +9,7 @@ new Function(js); // syntax check
 const core = cut('let HH=54;', 'function predText');
 const validation = cut('let importWarn=[];', 'function parseMspXml');
 const csv = cut('function parseCsvRows', '$("fOpen").addEventListener');
-const p = new Function(core + validation + csv + '\nreturn {sample,blank,sanitize,compute,plannedAt,d2n,fmt,validateImport,parseCsvTasks,makeBaseline,reschedApply,warns:()=>importWarn,set: st=>{S=st;M=compute(S)}};')();
+const p = new Function(core + validation + csv + '\nreturn {sample,blank,sanitize,compute,plannedAt,d2n,fmt,validateImport,parseCsvTasks,tasksFromRows,makeBaseline,reschedApply,warns:()=>importWarn,set: st=>{S=st;M=compute(S)}};')();
 const sample = p.compute(p.sample());
 assert.equal(p.fmt(sample.ps),'2026/3/2');
 assert.equal(p.fmt(sample.pe-1),'2027/8/27');
@@ -87,4 +87,14 @@ assert.equal(storageTest.state.ok,false);
   const big=p.blank();big.tasks=[{id:1,name:'A',level:0,start:'2026-03-02',dur:1e9,preds:[]},{id:2,name:'B',level:0,start:'2026-03-02',dur:5,preds:[{id:1,type:'FS',lag:1e9},{id:1,type:'FS',lag:3},{id:1,type:'SS',lag:0}]}];
   const sb=p.sanitize(big);assert.equal(sb.tasks[0].dur,36500);assert.equal(sb.tasks[1].preds.length,2);assert.equal(sb.tasks[1].preds[0].lag,36500);
   const far=p.blank();far.tasks[0].start='9999-01-01';assert.throws(()=>p.validateImport(far),/日期無效/);}
-console.log('PASS: syntax, sample, milestone boundaries, baseline, date validation, constraints, float, reschedule, import tolerance, duplicate ID, cycles and storage failures');
+// ---- 停工／展延、估驗、多組基準線、Excel 列資料匯入 ----
+{const s4=p.sample();s4.limit={days:0,date:'2027-08-31'};let m=p.compute(s4);const pe0=m.pe;assert.equal(p.fmt(m.deadline),'2027/8/31');
+  s4.ext=[{kind:'ext',days:30,doc:'文號',date:'2026-12-01',note:''}];m=p.compute(s4);assert.equal(p.fmt(m.deadline),'2027/9/30');assert.equal(m.pe,pe0);assert.equal(p.fmt(m.deadline0),'2027/8/31');
+  s4.ext.push({kind:'stop',s:'2027-01-04',e:'2027-01-17',days:14});m=p.compute(s4);assert.equal(p.fmt(m.deadline),'2027/10/14');assert.ok(m.pe>pe0);assert.equal(m.stopDays,14);
+  const sx=p.sanitize(JSON.parse(JSON.stringify(Object.assign(s4,{ext:s4.ext.concat([{kind:'stop',s:'2027-02-10',e:'2027-02-01'},{kind:'ext',days:0}]),pay:[{date:'2026-09-30',amt:5500000},{date:'2026-06-30',amt:3000000},{date:'bad',amt:1}],price:{total:60000000}}))));
+  assert.equal(sx.ext.length,2);assert.equal(sx.pay.length,2);assert.equal(sx.pay[0].date,'2026-06-30');
+  const mp=p.compute(sx);assert.equal(mp.pays[1].cum,8500000);assert.ok(Math.abs(mp.pays[1].p-14.1667)<0.001);
+  const bl=p.makeBaseline('A');const sb=p.sanitize(JSON.parse(JSON.stringify(Object.assign(p.sample(),{baseline:bl,blList:[bl,{bad:1},bl]}))));assert.equal(sb.blList.length,2);
+  const tr=p.tasksFromRows([['某工程'],[],['項次','工作項目','天數','預定開始','預定完成'],['項次','工作項目','天數','預定開始','預定完成'],['1','1 假設工程','20','2026/3/2','2026/3/21'],['2','1.1 圍籬','','115/3/2','115/3/10']],'x.xlsx');
+  assert.equal(tr.tasks.length,2);assert.equal(tr.tasks[1].level,1);assert.equal(tr.tasks[1].dur,9);assert.equal(tr.name,'x');}
+console.log('PASS: syntax, sample, milestone boundaries, baseline, date validation, constraints, float, reschedule, import tolerance, stop/extension, payments, duplicate ID, cycles and storage failures');

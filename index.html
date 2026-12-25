@@ -392,6 +392,7 @@ table.cm td.sub{width:44px;min-width:44px;font-weight:700}
         <div class="mrow"><button id="bPdf" style="flex:1">匯出 PDF</button>
           <select id="pdfSize" aria-label="PDF 紙張大小" title="PDF 紙張大小（橫式）" style="font:inherit;font-size:13px;color:var(--ink);background:var(--surface);border:1px solid var(--grid-strong);border-radius:4px;padding:4px 6px"><option value="a3">A3</option><option value="a4">A4</option></select></div>
         <button id="bXlsx">匯出 Excel</button>
+        <button id="bRptPdf" title="依資料日期產出 A4 直式一頁的進度月報：摘要數據、進度曲線、本月施作中、落後工項、下月預定開始">匯出進度月報 PDF</button>
         <button id="bMsp" title="匯出成 Microsoft Project 可開啟的 XML 檔（檔案 → 開啟 → 選 XML 格式）">匯出 MS Project (.xml)</button>
         <div class="msep"></div>
         <button id="bShareLink" title="產生免伺服器的唯讀分享連結（資料壓縮在網址中）">複製唯讀分享連結</button>
@@ -402,7 +403,7 @@ table.cm td.sub{width:44px;min-width:44px;font-weight:700}
         <div class="msep"></div>
         <button id="bSample">新增一個範例專案</button>
       </div></details>
-      <label class="btn" for="fOpen" title="支援本工具 .json、MS Project .xml、以及 .csv 檔案">開啟／匯入<input id="fOpen" type="file" accept=".json,.xml,.csv,application/json,text/xml,text/csv" hidden></label>
+      <label class="btn" for="fOpen" title="支援本工具 .json、MS Project .xml、Excel .xlsx、以及 .csv 檔案">開啟／匯入<input id="fOpen" type="file" accept=".json,.xml,.csv,.xlsx,application/json,text/xml,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></label>
       <button id="bHelp" title="查看操作與快捷鍵說明">？ 說明</button>
     </div>
   </div>
@@ -1753,6 +1754,9 @@ function buildMspXml(){const x=v=>String(v==null?"":v).replace(/&/g,"&amp;").rep
     if(!c.summary)for(const p of t.preds)a+="<PredecessorLink><PredecessorUID>"+p.id+"</PredecessorUID><Type>"+TY[p.type]+"</Type><CrossProject>0</CrossProject><LinkLag>"+(p.lag*4800)+"</LinkLag><LagFormat>7</LagFormat></PredecessorLink>";
     L.push(a+"</Task>")});
   L.push("</Tasks>","</Project>");return L.join("\n")}
+$("bRptPdf").onclick=async()=>{$("expMenu").open=false;toast("月報產生中，第一次需要載入字型，請稍候…");
+  try{const r=await buildReportPdf();saveFile(safeName()+"_進度月報_"+n2d(M.sd).replace(/-/g,"")+".pdf",r.blob,()=>toast("這個畫面無法直接下載 PDF"));toast("已匯出進度月報（資料日期 "+fmt(M.sd)+"）"+(r.over?"。內容較多，最下方可能被截掉，可改用「落後預警」的文字摘要補充":""))}
+  catch(e){toast("月報產生失敗："+(e.message||""))}};
 $("bMsp").onclick=()=>{const txt=buildMspXml();saveFile(safeName()+"_MSProject.xml",new Blob([txt],{type:"application/xml"}),()=>textFallback(txt,"無法直接下載，請全選複製下方內容，存成 .xml 檔"));$("expMenu").open=false};
 $("bDelayClose").onclick=()=>$("delayDlg").classList.remove("on");
 $("delayDlg").addEventListener("click",e=>{if(e.target===$("delayDlg"))$("delayDlg").classList.remove("on");
@@ -2059,21 +2063,27 @@ function parseCsvRows(txt){
     else cur+=ch}
   row.push(cur.trim());if(row.some(x=>x))rows.push(row);return rows;
 }
-function parseCsvTasks(txt,fname){
-  const rs=parseCsvRows(txt);if(rs.length<2)throw new Error("檔案裡沒有資料列（至少要有一列標題和一列工項）");
-  const hdr=rs[0],findCol=(...ks)=>hdr.findIndex(h=>ks.some(k=>h.includes(k)));
+function parseCsvTasks(txt,fname){return tasksFromRows(parseCsvRows(txt),fname)}
+// 由「列×欄」的文字表格建立工項（CSV 與 Excel 共用）。標題列不一定在第一列：往下找前 15 列裡第一個有「工項／工作項目／名稱」的那一列
+const NAME_KEYS=["工項","工作項目","工程項目","作業項目","項目名稱","名稱","Name","Task"];
+function tasksFromRows(rs,fname){
+  if(rs.length<2)throw new Error("檔案裡沒有資料列（至少要有一列標題和一列工項）");
+  let h0=rs.slice(0,15).findIndex(r=>r.some(h=>NAME_KEYS.some(k=>String(h||"").includes(k))));if(h0<0)h0=0;
+  const hdr=rs[h0].map(h=>String(h||"")),findCol=(...ks)=>hdr.findIndex(h=>ks.some(k=>h.includes(k)));
   const iName=findCol("工項","工作項目","工程項目","作業項目","項目名稱","名稱","Name","Task"),iLv=findCol("階層","Level"),iDur=findCol("工期","天數","工作天","Duration");
   const iW=findCol("權重","比重","Weight"),iAmt=findCol("金額","複價","Amount"),iS=findCol("開始","開工","Start"),iE=findCol("完成日","完工","結束","Finish","End"),iE2=iE>=0?iE:hdr.findIndex((h,k)=>k!==iS&&/^(預定)?完成$/.test(h));
   const iPred=findCol("前置","Pred"),iPct=findCol("完成%","進度","Percent"),iOwn=findCol("負責人","廠商","Owner"),iNote=findCol("備註","Note");
   if(iName<0)throw new Error("第一列找不到工項名稱的標題。第一列請放欄位標題，其中一欄要叫「工項」（或「工作項目」「名稱」）；目前第一列是："+hdr.slice(0,6).join("、").slice(0,60));
-  const st=blank();st.name=(fname||"匯入專案").replace(/\.csv$/i,"");st.tasks=[];
-  const pending=[];let idx0=1;
-  for(let r=1;r<rs.length;r++){const c=rs[r];
-    if(c[0]==="月份"||c[0]==="單月預定%")break;
-    const nm=c[iName]||"";if(!nm)continue;
-    if(r===1&&c[0]==="0"){st.name=nm;continue}
+  const st=blank();st.name=(fname||"匯入專案").replace(/\.(csv|xlsx)$/i,"");st.tasks=[];
+  const pending=[];let idx0=1,anyWbs=false;
+  for(let r=h0+1;r<rs.length;r++){const c=rs[r].map(v=>v==null?"":String(v));
+    if(c[0]==="月份"||c[0]==="單月預定%"||/^(單月|累計)(預定|實際)進度/.test(c[0]))break;
+    const nm=c[iName]||"";if(!nm||nm===hdr[iName])continue;                 // 合併儲存格的標題會在下面幾列重複出現，跳過
+    if(!st.tasks.length&&c[0]==="0"){st.name=nm;continue}
     const id=idx0++;
-    const lv=iLv>=0&&c[iLv]!==""?Math.max(0,(+c[iLv]||1)-1):0;
+    // 沒有「階層」欄時，名稱開頭若是 1、1.1、1.1.1 這類編號，就用編號的層數當階層
+    const wbs=iLv<0?/^(\d+(?:\.\d+)*)[\s　.、]/.exec(nm):null;if(wbs)anyWbs=true;
+    const lv=iLv>=0&&c[iLv]!==""?Math.max(0,(+c[iLv]||1)-1):wbs?wbs[1].split(".").length-1:0;
     let sIso=iS>=0?parseDate(c[iS],todayNum()):null,eIso=iE2>=0?parseDate(c[iE2],todayNum()):null;
     if(iS>=0&&c[iS]&&!sIso&&(sIso=nearDate(c[iS],todayNum())))importWarn.push("第 "+(r+1)+" 列「"+nm.slice(0,16)+"」開始日 "+c[iS]+" 不存在，已改為 "+fmt(d2n(sIso)));
     if(iE2>=0&&c[iE2]&&!eIso&&(eIso=nearDate(c[iE2],todayNum())))importWarn.push("第 "+(r+1)+" 列「"+nm.slice(0,16)+"」完成日 "+c[iE2]+" 不存在，已改為 "+fmt(d2n(eIso)));
@@ -2097,7 +2107,17 @@ function showImportWarn(){if(!importWarn.length)return;const ul=document.createE
 $("fOpen").addEventListener("change",async e=>{importWarn=[];const f=e.target.files[0];e.target.value="";if(!f)return;
   const low=f.name.toLowerCase(),buf=new Uint8Array(await f.arrayBuffer());
   const isZip=buf[0]===0x50&&buf[1]===0x4b,isBin=!isZip&&buf.subarray(0,512).some(b=>b===0);
-  if(isZip||isBin||/\.(xlsx?|xlsm|docx?|pdf|png|jpe?g|mpp)$/.test(low)){toast(/\.xlsx?$|\.xlsm$/.test(low)||isZip?"不能直接開 Excel 檔。請在 Excel 另存新檔，存檔類型選「CSV (逗號分隔)」，再開啟那個 .csv":low.endsWith(".mpp")?"不能直接開 .mpp。請在 MS Project 另存新檔，存檔類型選「XML 格式」，再開啟那個 .xml":"這個檔案不是進度表資料。可開啟的檔案：本工具存的 .json、MS Project 的 .xml、Excel 另存的 .csv");return}
+  if(isZip&&/\.(xlsx|xlsm)$/.test(low)){
+    try{await loadLib("lib/exceljs.min.js",()=>!!window.ExcelJS);const wb=new window.ExcelJS.Workbook();await wb.xlsx.load(buf.buffer);
+      const cell=v=>v==null?"":v instanceof Date?v.getUTCFullYear()+"/"+(v.getUTCMonth()+1)+"/"+v.getUTCDate():typeof v==="number"?String(+v.toFixed(6)):String(v).trim();
+      let st=null,err=null;
+      wb.eachSheet(ws=>{if(st)return;const rs=sheetRows(ws).map(r=>r.map(cell)).filter(r=>r.some(x=>x));
+        if(!rs.slice(0,15).some(r=>r.some(h=>NAME_KEYS.some(k=>h.includes(k)))))return;
+        try{st=tasksFromRows(rs,f.name)}catch(e2){err=err||e2}});
+      if(!st)throw err||new Error("每一張工作表的前 15 列都找不到工項名稱的標題。請確認表格有一列標題，其中一欄叫「工項」（或「工作項目」「名稱」）");
+      st.sample=false;addProject(st);toast("已匯入 Excel（共 "+st.tasks.length+" 項），存成新專案。可辨識的欄位：工項、階層、工期、權重、金額、開始、完成、前置、完成%、負責人、備註");showImportWarn()}
+    catch(err){toast("無法匯入 Excel："+(err.message||"請確認檔案沒有加密或損壞"))}return}
+  if(isZip||isBin||/\.(xlsx?|xlsm|docx?|pdf|png|jpe?g|mpp)$/.test(low)){toast(/\.xls$/.test(low)?"舊版 .xls 不能直接開。請在 Excel 另存成 .xlsx 或「CSV (逗號分隔)」再開啟":/\.xlsx?$|\.xlsm$/.test(low)||isZip?"這個檔案讀不出來。請在 Excel 另存新檔，存檔類型選 .xlsx 或「CSV (逗號分隔)」，再開啟":low.endsWith(".mpp")?"不能直接開 .mpp。請在 MS Project 另存新檔，存檔類型選「XML 格式」，再開啟那個 .xml":"這個檔案不是進度表資料。可開啟的檔案：本工具存的 .json、MS Project 的 .xml、Excel 另存的 .csv");return}
   // 編碼：先當 UTF-8 讀，讀不通（Excel 中文版預設把 CSV 存成 Big5）就改用 Big5
   let txt;try{txt=new TextDecoder("utf-8",{fatal:true}).decode(buf)}catch(e1){try{txt=new TextDecoder("big5").decode(buf)}catch(e2){txt=new TextDecoder().decode(buf)}}
   if(low.endsWith(".xml")||txt.trimStart().startsWith("<?xml")||txt.trimStart().startsWith("<Project")){
@@ -2188,6 +2208,58 @@ function chartCanvas(maxScale){return new Promise((ok,no)=>{const e=exportSvg(),
 $("bPng").onclick=async()=>{let cv;try{cv=await chartCanvas(2)}catch(e){toast("圖片產生失敗");return}
   cv.toBlob(b=>{if(!b){toast("圖片產生失敗，請縮小時間軸後再試");return}
     saveFile(safeName()+"_進度表.png",b,()=>{const im=new Image();im.src=cv.toDataURL("image/png");im.alt="進度表";overlay("這個畫面無法直接下載。請在圖片上按右鍵（手機長按）選「另存圖片」。",im)})},"image/png")};
+/* ---------- 進度月報（A4 直式一頁） ---------- */
+function reportSvg(opt){opt=opt||{};const P=LIGHT,W=794,H=1123,pad=40,IW=W-pad*2,f=v=>(+v).toFixed(1),C=M.C,T=S.tasks,sd=M.sd;
+  const pl=plannedAt(M,sd),ac=actualAt(M,sd),df=ac==null?null:ac-pl,sh=S.sheet||{};let s="",y=0;
+  const tx=(x,yy,t,o)=>{o=o||{};return `<text x="${f(x)}" y="${f(yy)}" font-size="${o.z||11}"${o.b?' font-weight="700"':""} fill="${o.c||P.ink}"${o.a?` text-anchor="${o.a}"`:""}>${esc(t)}</text>`};
+  s+=`<rect width="${W}" height="${H}" fill="#fff"/>`+tx(W/2,52,S.name,{z:17,b:1,a:"middle"})+tx(W/2,76,"工程進度月報",{z:14,b:1,a:"middle"});
+  s+=tx(pad,100,[sh.agency?"主辦機關："+sh.agency:"",sh.supervisor?"監造單位："+sh.supervisor:"",sh.contractor?"承攬廠商："+sh.contractor:""].filter(Boolean).join("　"),{c:P.muted})+tx(W-pad,100,"資料日期："+fmt(sd),{a:"end",b:1});
+  // 六格摘要
+  const remain=M.deadline!=null?M.deadline-sd:null,cells=[["預定進度",num(pl)+"%",P.plan],["實際進度",ac==null?"尚無紀錄":num(ac)+"%",P.actual],["差異",df==null?"—":(df>=0?"超前 +":"落後 ")+num(df)+"%",df!=null&&df<-0.005?P.crit:P.today],
+    ["預定完工日",fmt(M.pe-1),P.ink],["完工期限",M.deadline!=null?fmt(M.deadline):"未設定",M.late>0?P.crit:P.ink],[M.late>0?"超過期限":"距完工期限",M.deadline==null?"—":M.late>0?M.late+" 天":remain+" 天",M.late>0?P.crit:P.ink]];
+  y=114;const cw=IW/6;cells.forEach((c,k)=>{const x=pad+k*cw;s+=`<rect x="${f(x)}" y="${y}" width="${f(cw)}" height="50" fill="${P.head}" stroke="${P.gridStrong}" stroke-width=".8"/>`+tx(x+cw/2,y+18,c[0],{a:"middle",c:P.muted,z:10.5})+tx(x+cw/2,y+39,c[1],{a:"middle",b:1,z:c[1].length>9?12:14.5,c:c[2]})});
+  y+=62;s+=tx(pad,y,"開工 "+fmt(M.ps)+"　總工期 "+M.durTotal+" 天"+(M.cal.on&&!M.cal.plain?"（扣除不計工期日）":"")+(M.extDays||M.stopDays?"　展延 "+M.extDays+" 天、停工 "+M.stopDays+" 天"+(M.deadline0!=null?"（原期限 "+fmt(M.deadline0)+"）":""):"")+(S.baseline?"　對照基準：「"+S.baseline.name+"」完工 "+fmt(S.baseline.pe-1):""),{c:P.muted,z:10.5});
+  // 進度曲線
+  y+=14;const gx=pad+34,gy=y,gw=IW-44,gh=200,t0=M.ps,t1=Math.max(M.pe,sd+1,M.recs.length?M.recs[M.recs.length-1].d+1:0),X=d=>gx+(d-t0)/Math.max(1,t1-t0)*gw,Y=p=>gy+gh-p/100*gh;
+  s+=`<rect x="${gx}" y="${gy}" width="${gw}" height="${gh}" fill="#fff" stroke="${P.gridStrong}" stroke-width=".8"/>`;
+  for(let p=0;p<=100;p+=25){s+=`<line x1="${gx}" y1="${f(Y(p))}" x2="${gx+gw}" y2="${f(Y(p))}" stroke="${P.grid}" stroke-width=".6"/>`+tx(gx-5,Y(p)+3.5,p+"%",{a:"end",z:9.5,c:P.muted})}
+  {const ms=M.months,step=Math.max(1,Math.ceil(ms.length/14));ms.forEach((m,k)=>{if(m.s>t0&&m.s<t1)s+=`<line x1="${f(X(m.s))}" y1="${gy}" x2="${f(X(m.s))}" y2="${gy+gh}" stroke="${P.grid}" stroke-width=".5"/>`;if(k%step===0&&m.s>=t0-15&&m.s<t1)s+=tx(Math.max(gx,X(Math.max(m.s,t0)))+2,gy+gh+12,(m.y-1911)+"/"+(m.m+1),{z:9,c:P.muted})})}
+  const N=120,pp=[];for(let k=0;k<=N;k++){const d=t0+(M.pe-t0)*k/N;pp.push(f(X(d))+","+f(Y(plannedAt(M,Math.round(d)-1<t0?t0-1:Math.round(d)-1))))}
+  if(S.baseline&&S.baseline.curve.length>1)s+=`<polyline points="${S.baseline.curve.filter(q=>q[0]+1>=t0&&q[0]<t1).map(q=>f(X(q[0]+1))+","+f(Y(q[1]))).join(" ")}" fill="none" stroke="#94a3b8" stroke-width="1.3" stroke-dasharray="4 3"/>`;
+  s+=`<polyline points="${pp.join(" ")}" fill="none" stroke="${P.plan}" stroke-width="2"/>`;
+  if(M.recs.length){const ap=(M.recs[0].d>=t0&&M.recs[0].p>0?[[t0-1,0]]:[]).concat(M.recs.map(r=>[r.d,r.p]));s+=`<polyline points="${ap.map(q=>f(X(q[0]+1))+","+f(Y(q[1]))).join(" ")}" fill="none" stroke="${P.actual}" stroke-width="2"/>`+ap.slice(-1).map(q=>`<circle cx="${f(X(q[0]+1))}" cy="${f(Y(q[1]))}" r="3" fill="${P.actual}"/>`).join("")}
+  if(sd>=t0&&sd<t1)s+=`<line x1="${f(X(sd+1))}" y1="${gy}" x2="${f(X(sd+1))}" y2="${gy+gh}" stroke="${P.today}" stroke-width="1.4" stroke-dasharray="5 3"/>`+tx(Math.min(X(sd+1)+4,gx+gw-58),gy+12,"資料日期",{z:9.5,c:P.today,b:1});
+  if(M.deadline!=null&&M.deadline>=t0&&M.deadline<t1)s+=`<line x1="${f(X(M.deadline+1))}" y1="${gy}" x2="${f(X(M.deadline+1))}" y2="${gy+gh}" stroke="${P.crit}" stroke-width="1.2"/>`;
+  {let lx=gx+8;[[P.plan,"預定進度",""],[P.actual,"實際進度",""]].concat(S.baseline?[["#94a3b8","基準（"+S.baseline.name+"）","4 3"]]:[]).forEach(g=>{s+=`<line x1="${lx}" y1="${gy+gh-10}" x2="${lx+20}" y2="${gy+gh-10}" stroke="${g[0]}" stroke-width="2"${g[2]?` stroke-dasharray="${g[2]}"`:""}/>`+tx(lx+24,gy+gh-6.5,g[1],{z:9.5,c:P.muted});lx+=34+g[1].length*10})}
+  y=gy+gh+30;
+  // 表格
+  const table=(title,cols,rowsA,empty,maxRows)=>{s+=tx(pad,y,title,{b:1,z:12});y+=7;const ws=cols.map(c=>c[1]),sum=ws.reduce((a,b)=>a+b,0),sc=IW/sum;let x=pad;
+    s+=`<rect x="${pad}" y="${y}" width="${IW}" height="18" fill="${P.head}"/>`;cols.forEach(c=>{const w=c[1]*sc;s+=tx(c[2]==="l"?x+5:c[2]==="r"?x+w-5:x+w/2,y+12.5,c[0],{b:1,z:10,a:c[2]==="l"?"start":c[2]==="r"?"end":"middle"});x+=w});y+=18;
+    const list=rowsA.slice(0,maxRows);if(!list.length){s+=tx(pad+5,y+13,empty,{c:P.muted,z:10.5});y+=18}
+    list.forEach(r=>{x=pad;r.forEach((v,k)=>{const c=cols[k],w=c[1]*sc,t=typeof v==="object"?v.t:String(v),col=typeof v==="object"?v.c:P.ink;s+=tx(c[2]==="l"?x+5:c[2]==="r"?x+w-5:x+w/2,y+12.5,c[2]==="l"?clip(t,w-8,10.5):t,{z:10.5,c:col,a:c[2]==="l"?"start":c[2]==="r"?"end":"middle"});x+=w});
+      s+=`<line x1="${pad}" y1="${y+17}" x2="${pad+IW}" y2="${y+17}" stroke="${P.grid}" stroke-width=".6"/>`;y+=17});
+    if(rowsA.length>maxRows){s+=tx(pad+5,y+12,"…另有 "+(rowsA.length-maxRows)+" 項未列出",{c:P.muted,z:10});y+=15}
+    s+=`<rect x="${pad}" y="${y-18-17*list.length-(list.length?0:18)-(rowsA.length>maxRows?15:0)}" width="${IW}" height="${18+17*list.length+(list.length?0:18)+(rowsA.length>maxRows?15:0)}" fill="none" stroke="${P.gridStrong}" stroke-width=".8"/>`;y+=24};
+  const leaf=[];C.forEach((c,i)=>{if(!c.summary&&c.dur>0)leaf.push(i)});const dx=new Date(sd*DAY),m0=Math.round(Date.UTC(dx.getUTCFullYear(),dx.getUTCMonth(),1)/DAY),m1=Math.round(Date.UTC(dx.getUTCFullYear(),dx.getUTCMonth()+1,1)/DAY),m2=Math.round(Date.UTC(dx.getUTCFullYear(),dx.getUTCMonth()+2,1)/DAY);
+  const nmOf=i=>(i+1)+"　"+T[i].name+(C[i].crit?"（要徑）":"");
+  const cur=leaf.filter(i=>C[i].es<m1&&C[i].ef>m0&&C[i].pct<100||(C[i].es<=sd&&C[i].pct<100));
+  table("一、本月施作中工項（"+(dx.getUTCFullYear()-1911)+" 年 "+(dx.getUTCMonth()+1)+" 月）",[["工項",300,"l"],["開始",78,"c"],["完成",78,"c"],["應達%",56,"r"],["實際%",56,"r"],["差異",56,"r"]],
+    cur.map(i=>{const c=C[i],ex=c.expPct!=null?c.expPct:0,g=c.pct-ex;return [nmOf(i),fmt(c.es),fmt(c.finish),num(ex,1),num(c.pct,0),{t:(g>=0?"+":"")+num(g,1),c:g<-0.05?P.crit:P.today}]}),"本月沒有施作中的工項。",9);
+  table("二、進度落後工項（依對全案進度的影響排序）",[["工項",300,"l"],["落後%",60,"r"],["影響全案",70,"r"],["負責人／廠商",120,"l"],["浮時",50,"r"]],
+    M.delays.map(d=>[(d.i+1)+"　"+d.name+(d.crit?"（要徑）":""),{t:num(-d.gap,1),c:P.crit},"-"+num(d.impact)+"%",d.owner||"",C[d.i].float+" 天"]),"依各工項完成% 檢核，目前沒有落後工項。",7);
+  table("三、下月預定開始工項",[["工項",330,"l"],["預定開始",86,"c"],["預定完成",86,"c"],["工期",52,"r"],["前置",70,"c"]],
+    leaf.filter(i=>C[i].es>=m1&&C[i].es<m2).map(i=>[nmOf(i),fmt(C[i].es),fmt(C[i].finish),C[i].dur+" 天",predText(T[i])]),"下個月沒有預定開始的工項。",7);
+  if(M.conWarn.length){s+=tx(pad,y,"※ 超過限制條件或截止日："+clip(M.conWarn.slice(0,3).map(w=>(w.i+1)+" "+T[w.i].name+"（"+w.t+"）").join("；"),IW-150,10.5),{z:10.5,c:P.crit});y+=18}
+  s+=tx(pad,H-36,"製表日期："+((S.sheet&&S.sheet.date)?fmt(d2n(S.sheet.date)):fmt(todayNum())),{c:P.muted,z:10})+tx(W-pad,H-36,"本表依各工項權重與完成% 自動彙整",{a:"end",c:P.muted,z:10});
+  if(y>H-50)s+="";
+  return {svg:`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="${opt.font||"'Noto Sans TC','Microsoft JhengHei',sans-serif"}">${s}</svg>`,W,H,over:y>H-50}}
+async function buildReportPdf(){
+  await loadLib("lib/jspdf.umd.min.js",()=>!!window.jspdf);await loadLib("lib/svg2pdf.umd.min.js",()=>!!(window.jspdf&&window.jspdf.jsPDF.API.svg));
+  const fb=await loadFonts(),doc=new window.jspdf.jsPDF({orientation:"portrait",unit:"mm",format:"a4",compress:true});
+  doc.addFileToVFS("NotoTC-R.ttf",fb.r);doc.addFont("NotoTC-R.ttf","NotoTC","normal");doc.addFileToVFS("NotoTC-B.ttf",fb.b);doc.addFont("NotoTC-B.ttf","NotoTC","bold");doc.setProperties({title:S.name+" 進度月報"});
+  const e=reportSvg({font:"NotoTC"}),holder=document.createElement("div");holder.style.cssText="position:absolute;left:-99999px;top:0";document.body.appendChild(holder);
+  try{holder.innerHTML=e.svg;await doc.svg(holder.firstChild,{x:0,y:0,width:210,height:297})}finally{holder.remove()}
+  return {blob:doc.output("blob"),over:e.over}}
 /* ---------- 要徑網狀圖（節點圖 PDM） ---------- */
 // 欄＝依前置關係的先後層級（最長路徑），列＝盡量跟前置工項同一列；連線走欄與列之間的空隙，不會穿過節點
 function netSvg(opt){opt=opt||{};const P=LIGHT,T=S.tasks,C=M.C,NW=176,NH=74,GX=54,GY=34,pad=20,top=150;
@@ -2555,7 +2627,7 @@ plist.filter(p=>p.del&&Date.now()-p.del>7*864e5).forEach(p=>{ls.del(KEY+":p:"+p.
   addProject(st)})();
 try{matchMedia("(prefers-color-scheme: dark)").addEventListener("change",render)}catch(e){}
 new MutationObserver(render).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});
-window.__gantt={netSvg,buildNetPdf,reschedApply,buildMspXml,reschedule,openCon,applyEdit,buildCalPdf,buildCalXlsx,buildPdf,buildXlsx,buildReportText,chartCanvas,encodeShare,decodeShare,get S(){return S},get M(){return M},exportSvg,makeBaseline,parseCalRows,parseCsvTasks,parseMspXml};
+window.__gantt={reportSvg,buildReportPdf,tasksFromRows,netSvg,buildNetPdf,reschedApply,buildMspXml,reschedule,openCon,applyEdit,buildCalPdf,buildCalXlsx,buildPdf,buildXlsx,buildReportText,chartCanvas,encodeShare,decodeShare,get S(){return S},get M(){return M},exportSvg,makeBaseline,parseCalRows,parseCsvTasks,parseMspXml};
 })();
 </script>
 </body>

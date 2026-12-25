@@ -1325,6 +1325,8 @@ function applyEdit(id,f,val,autoOverride){const i=ix(id);if(i<0)return;const t=T
       const cal=M.cal,cd=!!t.calDay,auto=autoOverride||"end",cs=S.cal&&!isNaN(d2n(S.cal.start))?d2n(S.cal.start):-Infinity;
       // 開始日以「第幾個計入工期日」表示；有前置的工項改開始日＝調整延遲天數
       const setStart=no=>{if(!t.preds.length&&cal.day(no)<cs){toast("這樣開始日期會早於工程開始日期 "+fmt(cs)+"，請先到工期管理表調整");return false}
+        // 有「必須開始／必須完成／不得早於」限制的工項，開始日是被限制日期釘住的：改開始日（或拖曳長條）就是改限制日期，不去動前置的延遲天數
+        if(t.con&&t.con.type!=="FNLT"){const rd=cal.real?no:cal.day(no);t.con={type:t.con.type,date:n2d(t.con.type==="MFO"?d2n(t.con.date)+(rd-c.es):rd)};return true}
         if(cd&&cal.free){if(t.preds.length){const g=no-c.es;t.preds.forEach(p=>p.lag+=g)}else t.start=n2d(no);t.lead=0;return true}
         if(cal.free){if(t.preds.length){const g=cal.cnt(no)-cal.cnt(c.es);t.preds.forEach(p=>p.lag+=g);t.lead=cal.cday(cal.cnt(no))-no}else{t.start=n2d(no);t.lead=0}return true}
         if(t.preds.length)t.preds.forEach(p=>p.lag+=no-(c.msEnd?c.oes-1:c.oes));else t.start=n2d(cal.day(no));return true};
@@ -1403,7 +1405,8 @@ function editNote(id,f,b0,auto){if(f!=="dur"&&f!=="start"&&f!=="end")return;if((
   if(e1!==e0)ch.push("完成日 "+fmt(e0)+" → "+fmt(e1));
   if(!ch.length)return;
   let msg="第 "+(i+1)+" 項："+ch.join("，");
-  if(f==="start"&&t.preds.length)msg+="（這一項有前置，改開始日等於調整延遲天數，前置欄已更新）";
+  if(f==="start"&&t.con&&t.con.type!=="FNLT")msg+="（這一項有「"+CON_T[t.con.type]+"」限制，已把限制日期一起改成 "+fmt(d2n(t.con.date))+"）";
+  else if(f==="start"&&t.preds.length)msg+="（這一項有前置，改開始日等於調整延遲天數，前置欄已更新）";
   // 大項的工期是「最早的細項開始日」到「最晚的細項完成日」，細項移動後可能跟著變
   for(const q of b0.par){const k=ix(q.id);if(k<0)continue;const p=M.C[k];if(p.dur!==q.dur){msg+="。所屬大項「"+T()[k].name+"」的工期 "+q.dur+" → "+p.dur+" 天（大項工期是從最早細項開始到最晚細項完成，現在是 "+fmt(p.es)+" ～ "+fmt(p.finish)+"）";break}}
   if(M.pe!==b0.pe)msg+="。全案預定完工日變為 "+fmt(M.pe-1);

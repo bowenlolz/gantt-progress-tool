@@ -1189,7 +1189,7 @@ function chartSvg(P,ppd,show,opt){opt=opt||{};
 function syncSelUi(){
   const has=ix(selId)>=0,mc=selIds.size;
   ["bDel","bOut","bIn","bUp","bDown"].forEach(id=>{const el=$(id);if(el)el.disabled=!has&&!mc});
-  const t=has?T()[ix(selId)]:null,isSum=has&&M.C[ix(selId)].summary;
+  const t=has?T()[ix(selId)]:null,sc=has?M.C[ix(selId)]:null,isSum=!!(sc&&sc.summary);   // 剛新增在最後一列的工項還沒重算，M.C 裡暫時沒有它
   if($("bCon"))$("bCon").disabled=!has;
   const cdBtn=$("bCalDay");
   if(cdBtn){cdBtn.disabled=!has||isSum;cdBtn.classList.toggle("active-pill",!!(t&&t.calDay&&!isSum))}
@@ -1648,6 +1648,7 @@ $("left").addEventListener("drop",e=>{if(dragRowId==null)return;const row=e.targ
 $("left").addEventListener("dragend",()=>{dragRowId=null;document.querySelectorAll("#left .row.drag-over-top,#left .row.drag-over-bot").forEach(el=>el.classList.remove("drag-over-top","drag-over-bot"))});
 const need=()=>{const i=ix(selId);if(i<0)toast("請先點選一列");return i};
 function toggleCalDay(id){const i=ix(id);if(i<0)return;if(M.C[i].summary){toast("請選取最下層工項來切換日曆天");return}
+  if(!T()[i].calDay&&T()[i].dur===0){toast("里程碑沒有工期，不需要切換日曆天");return}
   mutate(()=>{const t=T()[i];flipCalDay(t,M.C[i]);toast(t.calDay?"「"+t.name+"」已切換為連續日曆天（不扣不計工期日）":"「"+t.name+"」已恢復依工期管理表計算")})}
 // 切換日曆天模式時把工期換算成新的數法，起訖日期不變
 function flipCalDay(t,c){t.calDay=!t.calDay;const cal=M.cal;
@@ -1680,7 +1681,7 @@ const batchList=()=>T().map((t,i)=>({t,i})).filter(x=>selIds.has(x.t.id));
 $("bBatchClr").onclick=()=>select(null);
 $("bBatchOut").onclick=()=>mutate(()=>{let n=0;for(const x of batchList())if(x.t.level>0){x.t.level--;n++}toast("已批次升階 "+n+" 列")});
 $("bBatchIn").onclick=()=>mutate(()=>{let n=0;for(const x of batchList())if(x.i>0&&x.t.level<=T()[x.i-1].level){x.t.level++;n++}toast("已批次降階 "+n+" 列")});
-$("bBatchCal").onclick=()=>mutate(()=>{let n=0;for(const x of batchList())if(!M.C[x.i].summary){flipCalDay(x.t,M.C[x.i]);n++}toast("已批次切換 "+n+" 個工項的日曆天模式（起訖日期不變，工期天數已換算）")});
+$("bBatchCal").onclick=()=>mutate(()=>{let n=0;for(const x of batchList())if(!M.C[x.i].summary&&(x.t.calDay||x.t.dur>0)){flipCalDay(x.t,M.C[x.i]);n++}toast("已批次切換 "+n+" 個工項的日曆天模式（起訖日期不變，工期天數已換算）")});
 $("bBatchPct").onclick=()=>{const v=Number($("batchPct").value);if($("batchPct").value===""||!(v>=0&&v<=100)){toast("請輸入 0 到 100 的完成%");return}
   mutate(()=>{let n=0;for(const x of batchList())if(!M.C[x.i].summary){x.t.pct=v;n++}toast("已批次設定 "+n+" 個工項完成% 為 "+v+"%")})};
 $("bBatchOwner").onclick=()=>{const v=$("batchOwner").value.trim();mutate(()=>{const l=batchList();for(const x of l)x.t.owner=v;if(S.cols)S.cols.owner=true;toast("已把 "+l.length+" 列的負責人設為「"+(v||"（空白）")+"」")})};

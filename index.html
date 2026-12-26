@@ -199,7 +199,8 @@ details.sub[open]>summary::before{content:"▾ "}
 .lfoot{height:22px;border-bottom:1px solid var(--grid);display:flex;align-items:center;justify-content:flex-end;padding:0 8px;font-size:12px;font-weight:500;background:var(--head)}
 .lfoot.p{color:var(--plan)} .lfoot.a{color:var(--actual)}
 svg{display:block}
-#chart rect[data-bar]{cursor:grab;touch-action:none}
+#chart rect[data-bar],#chart path[data-bar],#chart .lk,#chart .pct-hdl{touch-action:none}
+#chart rect[data-bar]{cursor:grab}
 #chart .lk{fill:#fff;stroke:#2443c7;stroke-width:1.6;cursor:crosshair;opacity:.3;transition:opacity .12s}
 #chart g:hover>.lk,#chart .lk:hover,#chart.linking .lk{opacity:1}
 #chart .lk-over{outline:2px solid #2443c7;outline-offset:1px}
@@ -746,10 +747,11 @@ function sanitize(o){
     const days=stop?b-a+1:Math.min(MAXD,Math.max(0,Math.round(+x.days||0)));if(!stop&&!days)return null;
     return {kind:stop?"stop":"ext",s:stop?x.s:"",e:stop?x.e:"",days,doc:String(x.doc||"").slice(0,80),date:isNaN(d2n(x.date))?"":x.date,note:String(x.note||"").slice(0,120)}}).filter(Boolean).slice(0,200);
   st.auto=["end","dur","start"].includes(o.auto)?o.auto:"end";
+  const DMIN=d2n("1900-01-01"),DMAX=d2n("2300-12-31"),okDay=x=>Number.isFinite(x)&&x>=DMIN&&x<=DMAX+1,clampDay=x=>Math.min(DMAX+1,Math.max(DMIN,+x||0));   // 基準線日期限制在可表示的年份內，壞資料不會把時間軸拉到幾萬年
   const sanBl=bl=>{if(!bl||typeof bl!=="object"||!bl.tasks||!Array.isArray(bl.curve))return null;const bt={};
-    for(const [k,v] of Object.entries(bl.tasks))if(v&&Number.isFinite(v.es)&&Number.isFinite(v.ef))bt[k]={es:+v.es,ef:+v.ef,dur:Math.max(0,+v.dur||0)};
-    return {name:String(bl.name||"原核定進度"),savedAt:String(bl.savedAt||""),ps:+bl.ps||0,pe:Object.values(bt).reduce((end,t)=>Math.max(end,t.es+1,t.ef),+bl.pe||0),durTotal:Math.max(0,+bl.durTotal||0),tasks:bt,
-      curve:bl.curve.filter(pt=>Array.isArray(pt)&&pt.length===2&&Number.isFinite(pt[0])&&Number.isFinite(pt[1])).map(pt=>[+pt[0],+pt[1]])}};
+    for(const [k,v] of Object.entries(bl.tasks))if(v&&okDay(v.es)&&okDay(v.ef))bt[k]={es:+v.es,ef:+v.ef,dur:Math.max(0,+v.dur||0)};
+    return {name:String(bl.name||"原核定進度"),savedAt:String(bl.savedAt||""),ps:bl.ps?clampDay(bl.ps):0,pe:Object.values(bt).reduce((end,t)=>Math.max(end,t.es+1,t.ef),bl.pe?clampDay(bl.pe):0),durTotal:Math.max(0,+bl.durTotal||0),tasks:bt,
+      curve:bl.curve.filter(pt=>Array.isArray(pt)&&pt.length===2&&okDay(pt[0])&&Number.isFinite(pt[1])).map(pt=>[+pt[0],+pt[1]])}};
   st.baseline=sanBl(o.baseline);
   // 其他存起來備用的基準線（原核定、第一次變更、趕工計畫…），最多留 8 組；st.baseline 是目前拿來對照的那一組
   st.blList=(Array.isArray(o.blList)?o.blList:[]).map(sanBl).filter(Boolean).slice(-8);
@@ -943,7 +945,7 @@ function compute(st){
     m.recs=st.actuals.map(r=>({d:d2n(r.date),p:r.pct})).sort((x,y)=>x.d-y.d);
     m.offR=(cal.on?(calSrc.off||[]):stops.map(x=>({s:x.s,e:x.e,note:"停工"}))).map(r=>({s:d2n(r.s),e:d2n(r.e),note:r.note||""})).filter(r=>!isNaN(r.s)&&!isNaN(r.e));
     // 完工期限：填日期就用日期；只填契約工期就從開工日數過去
-    {const lm=st.limit||{},s0=isFinite(cs)?Math.max(cs,ps):ps;let dl=null;
+    {const lm=st.limit||{},s0=isFinite(cs)?cs:ps;let dl=null;   // 有填工程開始日期就從那天起算，不是從第一個工項的開始日
       const counted=cal.on&&!cal.plain,addD=extDays+(counted?0:stopDays);let dl0=null;   // 用工期管理表數工期時，停工日本來就沒被數進去，不重複加
       if(lm.days>0){dl=cal.cday(cal.cnt(s0)+lm.days+addD-1);dl0=cal.cday(cal.cnt(s0)+lm.days-1)}
       if(lm.date&&!isNaN(d2n(lm.date))){const d0=d2n(lm.date),d=d0+extDays+stopDays;dl=dl==null?d:Math.min(dl,d);dl0=dl0==null?d0:Math.min(dl0,d0)}
@@ -1205,6 +1207,7 @@ document.addEventListener("pointerdown",e=>{const h=e.target.closest&&e.target.c
   lkDrag={from:+h.dataset.link,ln,sv,over:null};$("chart").classList.add("linking")},true);
 document.addEventListener("pointermove",e=>{if(!lkDrag)return;const pt=lkDrag.sv.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;const q=pt.matrixTransform(lkDrag.sv.getScreenCTM().inverse());lkDrag.ln.setAttribute("x2",q.x);lkDrag.ln.setAttribute("y2",q.y);
   const el=document.elementFromPoint(e.clientX,e.clientY),b=el&&el.closest&&el.closest("#chart [data-bar]");if(lkDrag.over&&lkDrag.over!==b)lkDrag.over.classList.remove("lk-over");lkDrag.over=b&&+b.dataset.bar!==lkDrag.from?b:null;if(lkDrag.over)lkDrag.over.classList.add("lk-over")});
+document.addEventListener("pointercancel",()=>{if(!lkDrag)return;const d=lkDrag;lkDrag=null;d.ln.remove();$("chart").classList.remove("linking");if(d.over)d.over.classList.remove("lk-over")});   // 手勢被瀏覽器取消：收掉虛線，不建立前置
 document.addEventListener("pointerup",e=>{if(!lkDrag)return;const d=lkDrag;lkDrag=null;d.ln.remove();$("chart").classList.remove("linking");if(d.over)d.over.classList.remove("lk-over");
   if(!d.over)return;const to=+d.over.dataset.bar,ti=ix(to),fi=ix(d.from);if(ti<0||fi<0)return;
   if(M.C[ti].summary){toast("大項不能設前置，請拖到細項的長條上");return}
@@ -1402,7 +1405,9 @@ function applyEdit(id,f,val,autoOverride){const i=ix(id);if(i<0)return;const t=T
     if(f==="name"){if(t.name===val)return false;t.name=val}
     else if(f==="owner"){if((t.owner||"")===val)return false;t.owner=val.trim()}
     else if(f==="note"){if((t.note||"")===val)return false;t.note=val.trim()}
-    else if(f==="amount"){const v=val.trim()===""?0:Number(val.replace(/[,，\s$]/g,""));if(!(v>=0)){toast("金額請填數字，例如 1,250,000");return}t.amount=v;t.amtIn=v>0?v:undefined;S.wManual=false}
+    else if(f==="amount"){const v=val.trim()===""?0:Number(val.replace(/[,，\s$]/g,""));if(!(v>=0)){toast("金額請填數字，例如 1,250,000");return}t.amount=v;t.amtIn=v>0?v:undefined;
+      // 其他工項已有自己填的權重、卻還沒填金額時，不要因為填了一筆金額就把它們的權重全部換算成 0
+      if(!S.wManual&&!M.byAmt&&v>0&&T().some((x,k)=>k!==i&&!M.C[k].summary&&x.weight>0&&!(x.amount>0))){S.wManual=true;toast("金額已記下。其他工項已有自行填寫的權重、還沒填金額，所以權重先維持原樣；金額填齊後到「權重計算」按套用，就會改由金額換算")}}
     else if(f==="weight"){const v=val.trim()===""?0:Number(val.replace(/[,，%\s]/g,""));if(!(v>=0)){toast("權重請填 0 以上的數字");return}
       if(M.byAmt){if(Math.abs(v-c.wDisp)<0.005)return false;   // 沒有真的改數字就不動
         S.wManual=true;toast("已改成自行填寫權重：各項先保留剛才由金額算出的數值，金額仍留著但不再用來換算。要恢復由金額計算，到「權重計算」按套用即可")}
@@ -1471,21 +1476,27 @@ $("left").addEventListener("keydown",e=>{const el=e.target;if(el.tagName!=="INPU
 $("left").addEventListener("paste",e=>{const el=e.target;if(!el.dataset||el.dataset.f!=="name")return;const txt=(e.clipboardData||window.clipboardData).getData("text")||"";
   if(!/\n/.test(txt.trim()))return;e.preventDefault();pasteRows(+el.closest(".row").dataset.id,txt)});
 function pasteRows(id,txt){const lines=txt.replace(/\r/g,"").split("\n").map(l=>l.split("\t").map(c=>c.trim())).filter(c=>c.some(x=>x));if(!lines.length)return;
+  let skipped=0;
   const items=lines.map(c=>{while(c.length&&!c[0])c.shift();let k=0,wbs="";
     if(/^\d+(\.\d+)*\.?$/.test(c[0])&&c[1]&&!/^[\d.,%\/\-\s]+$/.test(c[1])){wbs=c[0].replace(/\.$/,"");k=1}
     const o={name:(wbs?wbs+" ":"")+c[k],depth:wbs?wbs.split(".").length-1:null},dates=[];
     for(const x of c.slice(k+1)){if(!x)continue;const n=x.replace(/日曆天|天|,/g,"");
       if(/%$/.test(x)){const w=parseFloat(x);if(w>=0)o.weight=w}
-      else if(/^\d+$/.test(n)){if(o.dur==null)o.dur=+n}
+      else if(/^\d+$/.test(n)){if(o.dur!=null)continue;   // 有千分位逗號或超過上限的數字多半是金額，不當成工期
+        if(+n<=MAXD&&(/天/.test(x)||!/,/.test(x)))o.dur=+n;else skipped++}
       else{const iso=parseDate(x,0);if(iso)dates.push(iso)}}
     if(dates[0])o.start=dates[0];if(dates[1])o.end=dates[1];return o});
   const ds=items.map(o=>o.depth).filter(d=>d!=null),minD=ds.length?Math.min(...ds):0;
   mutate(()=>{const i=ix(id);if(i<0)return false;const base=T()[i],reuse=/^(新工項|工項 1|)$/.test(base.name.trim())&&!M.C[i].summary;let at=reuse?i+1:subEnd(i),n=0;
-    items.forEach((o,j)=>{const dur=o.start&&o.end?Math.max(1,M.cal.ord(d2n(o.end)+1)-M.cal.ord(d2n(o.start))):(o.dur!=null?o.dur:30);
-      const t=j===0&&reuse?base:{id:S.nextId++,level:base.level,start:base.start,weight:0,pct:0,preds:[]};
-      t.name=o.name;t.dur=dur;if(o.start)t.start=o.start;if(o.weight!=null)t.weight=o.weight;
+    items.forEach((o,j)=>{const t=j===0&&reuse?base:{id:S.nextId++,level:base.level,start:base.start,weight:0,pct:0,preds:[]};
+      let dur=o.dur!=null?o.dur:30,tail;
+      if(o.start&&o.end){const a=d2n(o.start),b=d2n(o.end)+1;
+        if(t.calDay)dur=Math.max(1,b-a);
+        else if(M.cal.free){const r=M.cal.fit(a,b);if(r.dur>=1){dur=r.dur;tail=r.tail}else dur=1}   // 日期照填模式：工期是起訖之間「計入工期」的天數
+        else dur=Math.max(1,M.cal.ord(b)-M.cal.ord(a))}
+      t.name=o.name;t.dur=dur;if(tail!=null)t.tail=tail;if(o.start)t.start=o.start;if(o.weight!=null)t.weight=o.weight;
       if(!(j===0&&reuse)){t.level=base.level+(o.depth!=null?o.depth-minD:0);T().splice(at++,0,t)}else if(o.depth!=null)t.level=base.level;n++});
-    toast("已貼上 "+n+" 個工項"+(ds.length?"，並依編號分出階層":"")+"。貼錯可按「復原」")})}
+    toast("已貼上 "+n+" 個工項"+(ds.length?"，並依編號分出階層":"")+(skipped?"。有 "+skipped+" 個數字像金額或超過 "+MAXD+" 天，沒有當成工期":"")+"。貼錯可按「復原」")})}
 // 改完工期／開始／完成後，用一行字說明連帶重算了什麼，方便確認三欄有同步
 function editNote(id,f,b0,auto){if(f!=="dur"&&f!=="start"&&f!=="end")return;if((toast.n||0)!==b0.n)return;const i=ix(id);if(i<0)return;const c=M.C[i],t=T()[i];
   const e0=Math.max(b0.es,b0.ef-1),e1=Math.max(c.es,c.ef-1),ch=[];
@@ -1598,7 +1609,7 @@ window.addEventListener("scroll",()=>{if(dp){dpHide()}if(dpFor)dpPlace()},true);
 function select(id,opts){opts=opts||{};
   if(opts.multi){if(!selIds.size&&selId!=null&&selId!==id&&ix(selId)>=0)selIds.add(selId);   // 先點一列、再按 Ctrl 點第二列：第一列也算進多選
     if(selIds.has(id))selIds.delete(id);else selIds.add(id);selId=id;lastSelId=id}
-  else if(opts.range&&lastSelId!=null){const a=ix(lastSelId),b=ix(id);if(a>=0&&b>=0){const lo=Math.min(a,b),hi=Math.max(a,b);for(let k=lo;k<=hi;k++)selIds.add(T()[k].id)}selId=id}
+  else if(opts.range&&lastSelId!=null){const a=ix(lastSelId),b=ix(id);if(a>=0&&b>=0){const lo=Math.min(a,b),hi=Math.max(a,b),vm=visMask(false);for(let k=lo;k<=hi;k++)if(vm[k])selIds.add(T()[k].id)}selId=id}
   else{selId=id;selIds.clear();if(id!=null)lastSelId=id}
   document.querySelectorAll("#left .row").forEach(r=>{const rid=+r.dataset.id;r.classList.toggle("sel",rid===selId);r.classList.toggle("multi-sel",selIds.has(rid))});
   syncSelUi()}
@@ -1637,9 +1648,16 @@ $("left").addEventListener("drop",e=>{if(dragRowId==null)return;const row=e.targ
 $("left").addEventListener("dragend",()=>{dragRowId=null;document.querySelectorAll("#left .row.drag-over-top,#left .row.drag-over-bot").forEach(el=>el.classList.remove("drag-over-top","drag-over-bot"))});
 const need=()=>{const i=ix(selId);if(i<0)toast("請先點選一列");return i};
 function toggleCalDay(id){const i=ix(id);if(i<0)return;if(M.C[i].summary){toast("請選取最下層工項來切換日曆天");return}
-  mutate(()=>{const t=T()[i],c=M.C[i];t.calDay=!t.calDay;
-    if(t.calDay){t.dur=Math.max(0,c.ef-c.es);t.tail=0;t.lead=0;toast("「"+t.name+"」已切換為連續日曆天（不扣不計工期日）")}
-    else{if(M.cal.free){const r=M.cal.fit(c.es,c.ef);t.dur=r.dur;t.tail=r.tail}else if(c.ef>c.es){t.dur=Math.max(1,M.cal.ord(c.ef)-M.cal.ord(c.es))}toast("「"+t.name+"」已恢復依工期管理表計算")}})}
+  mutate(()=>{const t=T()[i];flipCalDay(t,M.C[i]);toast(t.calDay?"「"+t.name+"」已切換為連續日曆天（不扣不計工期日）":"「"+t.name+"」已恢復依工期管理表計算")})}
+// 切換日曆天模式時把工期換算成新的數法，起訖日期不變
+function flipCalDay(t,c){t.calDay=!t.calDay;const cal=M.cal;
+  // 日期照填模式下，前置的延遲天數在日曆天工項是連續日曆天、其他工項是計入工期的天數；跟著換算，開始日才不會移動
+  const vmax=c.links.reduce((a,l)=>Number.isFinite(l.v)?Math.max(a,l.v):a,-Infinity),sh=t.calDay&&c.es<vmax?c.es-vmax:0;   // 開始日原本填在不計工期日（往前多佔幾天）時，一併算進延遲
+  if(cal.free)t.preds.forEach((p,k)=>{const l=c.links[k];if(!l||!Number.isFinite(l.v))return;const pc=M.C[l.from],S0=l.type[0]==="S",F=l.type==="FF"||l.type==="SF",target=(F?l.v+(c.ef-c.es):l.v)+sh,anchor=S0?pc.es:pc.ef;
+    p.lag=Math.max(-MAXD,Math.min(MAXD,t.calDay?target-anchor:cal.cnt(target)-cal.cnt(anchor)))});
+  if(t.calDay){t.dur=Math.max(0,c.ef-c.es);t.tail=0;t.lead=0}
+  else if(cal.free){const r=cal.fit(c.es,c.ef);t.dur=r.dur;t.tail=r.tail;t.lead=t.preds.length?Math.max(0,cal.cday(cal.cnt(c.es))-c.es):0}
+  else if(c.ef>c.es)t.dur=Math.max(1,M.cal.ord(c.ef)-M.cal.ord(c.es))}
 $("bCalDay").onclick=()=>{const i=need();if(i>=0)toggleCalDay(T()[i].id)};
 $("bAdd").onclick=()=>mutate(()=>{const i=ix(selId),id=S.nextId++;
   const t={id,name:"新工項",level:0,start:n2d(M.ps),dur:30,weight:0,pct:0,preds:[],owner:"",note:"",calDay:false};
@@ -1662,7 +1680,7 @@ const batchList=()=>T().map((t,i)=>({t,i})).filter(x=>selIds.has(x.t.id));
 $("bBatchClr").onclick=()=>select(null);
 $("bBatchOut").onclick=()=>mutate(()=>{let n=0;for(const x of batchList())if(x.t.level>0){x.t.level--;n++}toast("已批次升階 "+n+" 列")});
 $("bBatchIn").onclick=()=>mutate(()=>{let n=0;for(const x of batchList())if(x.i>0&&x.t.level<=T()[x.i-1].level){x.t.level++;n++}toast("已批次降階 "+n+" 列")});
-$("bBatchCal").onclick=()=>mutate(()=>{let n=0;for(const x of batchList())if(!M.C[x.i].summary){x.t.calDay=!x.t.calDay;n++}toast("已批次切換 "+n+" 個工項的日曆天模式")});
+$("bBatchCal").onclick=()=>mutate(()=>{let n=0;for(const x of batchList())if(!M.C[x.i].summary){flipCalDay(x.t,M.C[x.i]);n++}toast("已批次切換 "+n+" 個工項的日曆天模式（起訖日期不變，工期天數已換算）")});
 $("bBatchPct").onclick=()=>{const v=Number($("batchPct").value);if($("batchPct").value===""||!(v>=0&&v<=100)){toast("請輸入 0 到 100 的完成%");return}
   mutate(()=>{let n=0;for(const x of batchList())if(!M.C[x.i].summary){x.t.pct=v;n++}toast("已批次設定 "+n+" 個工項完成% 為 "+v+"%")})};
 $("bBatchOwner").onclick=()=>{const v=$("batchOwner").value.trim();mutate(()=>{const l=batchList();for(const x of l)x.t.owner=v;if(S.cols)S.cols.owner=true;toast("已把 "+l.length+" 列的負責人設為「"+(v||"（空白）")+"」")})};
@@ -1673,7 +1691,9 @@ $("bBatchLink").onclick=()=>{const l=batchList().filter(x=>!M.C[x.i].summary);if
 $("bBatchUnlink").onclick=()=>{const l=batchList(),ids=new Set(l.map(x=>x.t.id));let n=0;mutate(()=>{for(const x of l){const k=x.t.preds.length;x.t.preds=x.t.preds.filter(p=>!ids.has(p.id));n+=k-x.t.preds.length}});
   toast(n?"已取消 "+n+" 條選取工項之間的前置關係（工項維持原本的日期）":"選取的工項彼此之間沒有前置關係")};
 $("bBatchHide").onclick=()=>mutate(()=>{const list=batchList();for(const x of list)x.t.hidden=true;clearSel();toast("已隱藏 "+list.length+" 列")});
-$("bBatchDel").onclick=()=>mutate(()=>{const ids=new Set(selIds);const before=T().length;S.tasks=T().filter(t=>!ids.has(t.id));clearSel();toast("已批次刪除 "+(before-S.tasks.length)+" 列，可按「復原」救回")});
+$("bBatchDel").onclick=()=>mutate(()=>{const ts=T(),ids=new Set();   // 選到大項時，底下的細項一起刪（和單列刪除一致），不留下孤兒細項
+  ts.forEach((t,i)=>{if(selIds.has(t.id))for(let k=i,e=subEnd(i);k<e;k++)ids.add(ts[k].id)});const extra=ids.size-ts.filter(t=>selIds.has(t.id)).length;
+  S.tasks=ts.filter(t=>!ids.has(t.id));clearSel();toast("已批次刪除 "+ids.size+" 列"+(extra>0?"（含選取大項底下的 "+extra+" 個細項）":"")+"，可按「復原」救回")});
 function doUndo(){if(!undo.length){toast("沒有可復原的步驟");return}redo.push(JSON.stringify(S));const next=S.nextId;S=JSON.parse(undo.pop());S.nextId=Math.max(next,S.nextId||1);predErr=null;M=compute(S);touch();persist();render()}
 function doRedo(){if(!redo.length){toast("沒有可重做的步驟");return}undo.push(JSON.stringify(S));const next=S.nextId;S=JSON.parse(redo.pop());S.nextId=Math.max(next,S.nextId||1);predErr=null;M=compute(S);touch();persist();render()}
 $("bRedo").onclick=doRedo;
@@ -1874,28 +1894,32 @@ $("markTable").addEventListener("click",e=>{const i=e.target.dataset.mkdel;if(i!
 $("bMkAdd").onclick=()=>{const d=$("mkD").value,n=$("mkN").value.trim();if(isNaN(d2n(d))){toast("請選日期");return}if(!n){toast("請填名稱");return}
   mutate(()=>{if(!S.cal)S.cal={on:false,sunday:true,off:[]};if(!S.cal.marks)S.cal.marks=[];const o=S.cal.marks.find(m=>m.d===d);if(o){o.note=n;o.show=true}else S.cal.marks.push({d,note:n,show:true});S.show.marks=true});$("mkD").value=$("mkN").value=""};
 // 讀工期管理表：每月一組「年月／星期／日曆天／累計／備註」，日曆天填 0 的日子不計工期
-function parseCalRows(rows){const WK="日一二三四五六",off=new Map(),warn=[],marks=[];let months=0,start=null;
+function parseCalRows(rows){const WK="日一二三四五六",off=new Map(),warn=[],marks=[];let months=0,start=null,sunWork=false;const sunOff=new Map();
   for(let r=0;r<rows.length;r++){const m=/^\s*(\d{2,4})\s*年\s*(\d{1,2})\s*月/.exec(String((rows[r]||[])[0]==null?"":rows[r][0]));if(!m)continue;
     const find=k=>{for(let j=r+1;j<=r+6&&j<rows.length;j++)if(String((rows[j]||[])[0]||"").replace(/\s/g,"")===k)return rows[j];return null};
     const cnt=find("日曆天");if(!cnt)continue;const wk=find("星期"),nt=find("備註")||[];
-    const y=+m[1]<1000?+m[1]+1911:+m[1],mo=+m[2];months++;let bad=false;const tmp=[],tm=[];
+    const y=+m[1]<1000?+m[1]+1911:+m[1],mo=+m[2];months++;let bad=false,sw=false;const tmp=[],tm=[],ts=[];
     for(let c=1;c<rows[r].length&&c<=32;c++){const dd=rows[r][c];if(typeof dd!=="number"||dd<1||dd>31)continue;
       const dt=new Date(Date.UTC(y,mo-1,dd));if(dt.getUTCMonth()!==mo-1)continue;
       const w=dt.getUTCDay();if(wk&&wk[c]!=null&&String(wk[c]).trim()!==WK[w])bad=true;
       const dn=Math.round(dt/DAY);if(start==null&&cnt[c]===1)start=dn;const note=nt[c]==null?"":String(nt[c]).trim();
-      if(cnt[c]===0&&w!==0)tmp.push([dn,note]);else if(note)tm.push({d:n2d(dn),note})}
-    if(bad)warn.push(m[1]+"年"+mo+"月");else{tmp.forEach(t=>off.set(t[0],t[1]));marks.push(...tm)}}
+      if(cnt[c]===1&&w===0)sw=true;
+      if(cnt[c]===0&&w!==0)tmp.push([dn,note]);else{if(cnt[c]===0)ts.push([dn,note]);if(note)tm.push({d:n2d(dn),note})}}
+    if(bad)warn.push(m[1]+"年"+mo+"月");else{tmp.forEach(t=>off.set(t[0],t[1]));ts.forEach(t=>sunOff.set(t[0],t[1]));marks.push(...tm);if(sw)sunWork=true}}
+  // 表上有星期日填 1（計入工期）：整份改成「星期日也計工期」，填 0 的星期日逐日列為不計工期
+  if(sunWork){sunOff.forEach((n,d)=>off.set(d,n));const sd=new Set(sunOff.keys());for(let k=marks.length-1;k>=0;k--)if(sd.has(d2n(marks[k].d)))marks.splice(k,1)}
   const ks=[...off.keys()].sort((a,b)=>a-b),runs=[];
   for(const d of ks){const L=runs[runs.length-1],n=off.get(d);
-    if(L&&L.n===n&&(d-L.e===1||(d-L.e===2&&(d-1+4)%7===0)))L.e=d;else runs.push({s:d,e:d,n})}
-  return {months,warn,marks,start:start==null?undefined:n2d(start),off:runs.map(x=>({s:n2d(x.s),e:n2d(x.e),note:x.n}))}}
+    if(L&&L.n===n&&(d-L.e===1||(!sunWork&&d-L.e===2&&(d-1+4)%7===0)))L.e=d;else runs.push({s:d,e:d,n})}
+  return {months,warn,marks,sunWork,start:start==null?undefined:n2d(start),off:runs.map(x=>({s:n2d(x.s),e:n2d(x.e),note:x.n}))}}
 const libP={};
 function loadLib(src,ready){if(ready())return Promise.resolve();if(!libP[src])libP[src]=new Promise((ok,no)=>{const sc=document.createElement("script");sc.src=src;sc.onload=()=>ok();sc.onerror=()=>{delete libP[src];no(new Error("load "+src))};document.head.appendChild(sc)});return libP[src]}
 const loadXlsx=()=>loadLib("lib/exceljs.min.js",()=>!!window.ExcelJS);
 // 把工作表讀成二維陣列（公式取計算結果、富文字取純文字）
 function sheetRows(ws){const out=[],nc=Math.min(ws.columnCount||0,40);
-  for(let r=1;r<=ws.rowCount;r++){const a=[];for(let c=1;c<=nc;c++){let v=ws.getCell(r,c).value;
+  for(let r=1;r<=ws.rowCount;r++){const a=[];for(let c=1;c<=nc;c++){const cl=ws.getCell(r,c);let v=cl.value;
       if(v&&typeof v==="object"&&!(v instanceof Date)){if("result" in v)v=v.result;else if(v.richText)v=v.richText.map(x=>x.text).join("");else if("text" in v)v=v.text;else if("formula" in v||"sharedFormula" in v)v=null}
+      if(typeof v==="number"&&/%/.test(String(cl.numFmt||"").replace(/"[^"]*"|\\./g,"")))v=+(v*100).toPrecision(12);   // 百分比格式的儲存格實際存的是 0.4，換回 40
       a.push(v===undefined?null:v)}out.push(a)}
   return out}
 $("fCal").addEventListener("change",async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
@@ -1904,12 +1928,12 @@ $("fCal").addEventListener("change",async e=>{const f=e.target.files[0];e.target
     wb.eachSheet(ws=>{const r=parseCalRows(sheetRows(ws));if(!best||r.months>best.months)best=r});
     if(!best||!best.months){toast("找不到工期管理表的格式（每月需有「日曆天」一列）");return}
     if(!ed)openCalEd();   // 匯入的內容先放進視窗，確認後再按套用
-    ed.off=new Map();ed.marks=new Map();ed.sunday=true;ed.use=true;if(best.start&&!isNaN(d2n(best.start)))ed.start=d2n(best.start);
-    for(const r of best.off){const a=d2n(r.s),b=d2n(r.e);for(let d=a;d<=b&&d<a+3700;d++)if(!isSun(d))ed.off.set(d,r.note||"")}
+    ed.off=new Map();ed.marks=new Map();ed.sunday=!best.sunWork;ed.use=true;if(best.start&&!isNaN(d2n(best.start)))ed.start=d2n(best.start);
+    for(const r of best.off){const a=d2n(r.s),b=d2n(r.e);for(let d=a;d<=b&&d<a+3700;d++)if(best.sunWork||!isSun(d))ed.off.set(d,r.note||"")}
     for(const k of best.marks)if(!isNaN(d2n(k.d))&&k.note)ed.marks.set(d2n(k.d),k.note);
     const mi=d=>{const x=new Date(d*DAY);return x.getUTCFullYear()*12+x.getUTCMonth()};for(const d of [ed.start,...ed.off.keys(),...ed.marks.keys()]){ed.lo=Math.min(ed.lo,mi(d));ed.hi=Math.max(ed.hi,mi(d))}
     edSync();drawCalEd();
-    toast("已讀入 "+best.months+" 個月、"+best.off.length+" 段不計工期期間"+(best.warn.length?"。"+best.warn.join("、")+" 的星期標示與實際日期不符，已略過，該月只扣星期日":"")+"。確認後請按「套用到進度表」")}
+    toast("已讀入 "+best.months+" 個月、"+best.off.length+" 段不計工期期間"+(best.warn.length?"。"+best.warn.join("、")+" 的星期標示與實際日期不符，已略過，該月只扣星期日":"")+(best.sunWork?"。表上星期日有計入工期，已取消「星期日不計工期」":"")+"。確認後請按「套用到進度表」")}
   catch(err){toast("無法讀取這個檔案，請確認是 .xlsx 格式（舊的 .xls 請先用 Excel 另存成 .xlsx）")}});
 
 /* ---------- 工期管理表編輯視窗（月曆格式） ---------- */
@@ -2670,7 +2694,7 @@ plist=plist.filter(p=>p&&p.id);
 plist.filter(p=>p.del&&Date.now()-p.del>7*864e5).forEach(p=>{ls.del(KEY+":p:"+p.id);ls.del(KEY+":u:"+p.id)});plist=plist.filter(p=>!(p.del&&Date.now()-p.del>7*864e5));
 (async function boot(){
   if(location.hash&&location.hash.startsWith("#share=")){
-    try{const raw=await decodeShare(location.hash.slice(7));const st=sanitize(raw);
+    try{const raw=await decodeShare(location.hash.slice(7));const st=validateImport(raw);importWarn=[];   // 和開啟檔案走同一套檢查（重複 ID、循環前置）
       sharePreview=true;pid=null;S=st;undo=[];redo=[];predErr=null;clearSel();M=compute(S);render();
       toast("已載入分享預覽："+S.name);return}
     catch(e){toast("分享連結格式無法解析，已改開本機專案")}}

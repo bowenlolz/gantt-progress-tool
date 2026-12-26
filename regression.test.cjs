@@ -97,4 +97,9 @@ assert.equal(storageTest.state.ok,false);
   const bl=p.makeBaseline('A');const sb=p.sanitize(JSON.parse(JSON.stringify(Object.assign(p.sample(),{baseline:bl,blList:[bl,{bad:1},bl]}))));assert.equal(sb.blList.length,2);
   const tr=p.tasksFromRows([['某工程'],[],['項次','工作項目','天數','預定開始','預定完成'],['項次','工作項目','天數','預定開始','預定完成'],['1','1 假設工程','20','2026/3/2','2026/3/21'],['2','1.1 圍籬','','115/3/2','115/3/10']],'x.xlsx');
   assert.equal(tr.tasks.length,2);assert.equal(tr.tasks[1].level,1);assert.equal(tr.tasks[1].dur,9);assert.equal(tr.name,'x');}
+// v2.3.1：契約工期從工程開始日期起算；基準線日期限制在可表示的年份內
+{const s=p.blank();s.cal={on:false,sunday:true,off:[],start:'2026-03-02'};s.limit={days:100,date:''};s.tasks[0].start='2026-03-12';
+  assert.equal(p.fmt(p.compute(p.sanitize(s)).deadline),'2026/6/9');
+  const b=p.sample();b.baseline={name:'x',ps:20500,pe:5e7,tasks:{1:{es:20500,ef:5e7,dur:1},2:{es:20500,ef:20510,dur:10}},curve:[[20500,0],[5e7,100]]};
+  const sb=p.sanitize(b).baseline;assert.deepEqual(Object.keys(sb.tasks),['2']);assert.ok(sb.pe<=p.d2n('2300-12-31')+1);assert.deepEqual(sb.curve,[[20500,0]]);}
 console.log('PASS: syntax, sample, milestone boundaries, baseline, date validation, constraints, float, reschedule, import tolerance, stop/extension, payments, duplicate ID, cycles and storage failures');

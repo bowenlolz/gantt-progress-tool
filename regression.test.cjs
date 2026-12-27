@@ -9,7 +9,7 @@ new Function(js); // syntax check
 const core = cut('let HH=54;', 'function predText');
 const validation = cut('let importWarn=[];', 'function parseMspXml');
 const csv = cut('function parseCsvRows', '$("fOpen").addEventListener');
-const p = new Function(core + validation + csv + '\nreturn {sample,blank,sanitize,compute,plannedAt,d2n,fmt,validateImport,parseCsvTasks,tasksFromRows,makeBaseline,reschedApply,warns:()=>importWarn,set: st=>{S=st;M=compute(S)}};')();
+const p = new Function(core + validation + csv + '\nreturn {convertCal,sample,blank,sanitize,compute,plannedAt,d2n,fmt,validateImport,parseCsvTasks,tasksFromRows,makeBaseline,reschedApply,warns:()=>importWarn,set: st=>{S=st;M=compute(S)}};')();
 const sample = p.compute(p.sample());
 assert.equal(p.fmt(sample.ps),'2026/3/2');
 assert.equal(p.fmt(sample.pe-1),'2027/8/27');
@@ -102,4 +102,9 @@ assert.equal(storageTest.state.ok,false);
   assert.equal(p.fmt(p.compute(p.sanitize(s)).deadline),'2026/6/9');
   const b=p.sample();b.baseline={name:'x',ps:20500,pe:5e7,tasks:{1:{es:20500,ef:5e7,dur:1},2:{es:20500,ef:20510,dur:10}},curve:[[20500,0],[5e7,100]]};
   const sb=p.sanitize(b).baseline;assert.deepEqual(Object.keys(sb.tasks),['2']);assert.ok(sb.pe<=p.d2n('2300-12-31')+1);assert.deepEqual(sb.curve,[[20500,0]]);}
+// v2.3.1：原封不動重新套用工期設定，各工項日期不得改變（停工紀錄、日曆天工項的延遲、收尾里程碑的後續工項）
+{const D=s=>JSON.stringify(p.compute(s).C.map(c=>[c.es,c.ef])),same=s=>{const b=D(s);p.convertCal(s,JSON.parse(JSON.stringify(s.cal)));assert.equal(D(s),b)};
+  const a=p.sanitize(p.sample());a.ext=[{kind:'stop',s:'2026-10-05',e:'2026-10-30',days:26,doc:'',date:'',note:''}];same(a);
+  const b=p.sanitize(p.sample());b.tasks.filter(t=>t.preds.length).forEach(t=>{t.calDay=true});same(b);
+  const c=p.sanitize(p.sample());c.cal.on=false;const t13=c.tasks.find(t=>t.id===13),t14=c.tasks.find(t=>t.id===14);t13.dur=0;t14.preds=[{id:13,type:'FS',lag:-30}];same(c);}
 console.log('PASS: syntax, sample, milestone boundaries, baseline, date validation, constraints, float, reschedule, import tolerance, stop/extension, payments, duplicate ID, cycles and storage failures');

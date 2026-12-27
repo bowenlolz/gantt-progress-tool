@@ -790,11 +790,13 @@ function mkCal(c){
   const fit=(es,ef)=>{const d=cnt(ef)-cnt(es);return {dur:d,tail:ef-(d>0?cday(cnt(es)+d-1)+1:es)}};   // 已知起訖，數出工期與尾端不計工期的天數
   return {on,sun,free,real,plain:plain||!on,cnt,cday,len,back,fit,pc:free?cnt:(real?d=>d:cnt),ord:real?d=>d:cnt,day:real?o=>o:cday,isOff:d=>on&&cnt(d+1)===cnt(d)}}
 // 換工期管理表時：保留各工項的開始、完成日期，工期與延遲天數改用新的算法重數
-function convertCal(st,nc){const m=compute(st),oc=m.cal,n=mkCal(nc);
+// 停工期間併入不計工期日（和 compute 用同一份），換算工期時才不會把停工那幾天數進去
+function stopCal(st,c){const stops=(st.ext||[]).filter(x=>x.kind==="stop");return stops.length&&c&&c.on?Object.assign({},c,{off:(c.off||[]).concat(stops.map(x=>({s:x.s,e:x.e,note:"停工"})))}):c}
+function convertCal(st,nc){const m=compute(st),oc=m.cal,n=mkCal(stopCal(st,nc));
   st.tasks.forEach((t,i)=>{const c=m.C[i];if(c.summary)return;
     t.preds.forEach((p,k)=>{const l=c.links[k],pc=m.C[l.from],S0=l.type[0]==="S";
-      const F=l.type==="FF"||l.type==="SF",target=oc.free?(F?l.v+(c.ef-c.es):l.v):oc.day((S0?pc.oes:pc.oef)+l.lag),anchor=S0?pc.es:pc.ef;
-      p.lag=n.free?n.cnt(target)-n.cnt(anchor):n.ord(target)-n.ord(anchor)});
+      const F=l.type==="FF"||l.type==="SF",target=oc.free?(F?l.v+(c.ef-c.es):l.v):oc.day((S0?pc.oes:pc.oef)+l.lag),anchor=pc.msEnd?oc.day(pc.oes):(S0?pc.es:pc.ef);   // 收尾里程碑畫在前一天，排程位置要用沒移過的那一天
+      p.lag=n.free?(t.calDay?target-anchor:n.cnt(target)-n.cnt(anchor)):n.ord(target)-n.ord(anchor)});   // 日曆天工項的延遲是連續日曆天，不照工期管理表數
     if(t.calDay){t.dur=Math.max(0,c.ef-c.es);t.tail=0;t.lead=0}
     else if(n.free){const r=n.fit(c.es,c.ef);t.dur=r.dur;t.tail=r.tail;t.lead=t.preds.length?Math.max(0,n.cday(n.cnt(c.es))-c.es):0}
     else{if(t.dur>0||c.ef>c.es)t.dur=Math.max(1,n.ord(c.ef)-n.ord(c.es));t.tail=0;t.lead=0}
@@ -1654,7 +1656,7 @@ function toggleCalDay(id){const i=ix(id);if(i<0)return;if(M.C[i].summary){toast(
 function flipCalDay(t,c){t.calDay=!t.calDay;const cal=M.cal;
   // 日期照填模式下，前置的延遲天數在日曆天工項是連續日曆天、其他工項是計入工期的天數；跟著換算，開始日才不會移動
   const vmax=c.links.reduce((a,l)=>Number.isFinite(l.v)?Math.max(a,l.v):a,-Infinity),sh=t.calDay&&c.es<vmax?c.es-vmax:0;   // 開始日原本填在不計工期日（往前多佔幾天）時，一併算進延遲
-  if(cal.free)t.preds.forEach((p,k)=>{const l=c.links[k];if(!l||!Number.isFinite(l.v))return;const pc=M.C[l.from],S0=l.type[0]==="S",F=l.type==="FF"||l.type==="SF",target=(F?l.v+(c.ef-c.es):l.v)+sh,anchor=S0?pc.es:pc.ef;
+  if(cal.free)t.preds.forEach((p,k)=>{const l=c.links[k];if(!l||!Number.isFinite(l.v))return;const pc=M.C[l.from],S0=l.type[0]==="S",F=l.type==="FF"||l.type==="SF",target=(F?l.v+(c.ef-c.es):l.v)+sh,anchor=pc.msEnd?pc.oes:(S0?pc.es:pc.ef);
     p.lag=Math.max(-MAXD,Math.min(MAXD,t.calDay?target-anchor:cal.cnt(target)-cal.cnt(anchor)))});
   if(t.calDay){t.dur=Math.max(0,c.ef-c.es);t.tail=0;t.lead=0}
   else if(cal.free){const r=cal.fit(c.es,c.ef);t.dur=r.dur;t.tail=r.tail;t.lead=t.preds.length?Math.max(0,cal.cday(cal.cnt(c.es))-c.es):0}
